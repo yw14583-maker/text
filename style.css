@@ -123,6 +123,20 @@ section h4 {
 }
 section h4 b { color: var(--amber-deep); font-weight: 600; }
 
+.page-nav { display: flex; justify-content: center; margin: 14px 0 0; }
+.page-nav .nav-link {
+    display: inline-block;
+    padding: 8px 18px;
+    border-radius: 9px;
+    background: var(--pine);
+    color: #fff;
+    font-size: 14px;
+    text-decoration: none;
+    box-shadow: 0 6px 14px -8px rgba(60, 106, 95, .55);
+    transition: background .18s ease, transform .12s ease;
+}
+.page-nav .nav-link:hover { background: var(--pine-deep); transform: translateY(-1px); }
+
 
 .control-panel {
     display: flex;
