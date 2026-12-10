@@ -3,35 +3,62 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>四级真题 PDF 标注与听力刷题工作台</title>
+  <title>四级真题在线 · 高级版工作台 (CET-4 Pro)</title>
   <!-- Tailwind CSS（本地化，避免国内 CDN 不稳定） -->
   <script src="./cet-assets/tailwind.js"></script>
   <!-- PDF.js 3.11.174（本地化） -->
   <script src="./cet-assets/pdf-lib.js"></script>
+  <link rel="stylesheet" href="./cet-assets/pdf-viewer.css" />
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
     }
-    /* 自定义细滚动条 */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* PDF TextLayer 精确叠加样式 */
+    .textLayer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      opacity: 1;
+      line-height: 1.0;
+      user-select: text;
+      -webkit-user-select: text;
     }
-    ::-webkit-scrollbar-track {
-      background: transparent;
+    .textLayer span {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0% 0%;
     }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
+    .textLayer ::selection {
+      background: rgba(79, 70, 229, 0.25);
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
+
+    /* 生词自动高亮标记（PDF TextLayer 与 演示页通用） */
+    .vocab-mark {
+      background-color: rgba(251, 191, 36, 0.38);
+      border-bottom: 2px solid #f59e0b;
+      border-radius: 2px;
+      cursor: pointer;
     }
-    /* 绘制时禁用默认触控滚动 */
-    .drawing-active {
-      touch-action: none;
+    .demo-word {
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background-color 0.15s;
     }
-    /* 自定义音频进度条样式 */
+    .demo-word:hover {
+      background-color: rgba(99, 102, 241, 0.15);
+    }
+
+    /* 绘制模式禁用触控滚动 */
+    .drawing-active { touch-action: none; }
+
+    /* 音频滑块 */
     input[type="range"].audio-range {
       -webkit-appearance: none;
       appearance: none;
@@ -53,53 +80,45 @@
     }
   </style>
 </head>
-<body class="h-screen w-screen overflow-hidden flex flex-col bg-slate-100 text-slate-800 select-none">
+<body class="h-screen w-screen overflow-hidden flex flex-col bg-slate-100 text-slate-800">
 
   <!-- ==================== 1. 顶部主工具栏 ==================== -->
   <header class="h-14 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0 z-30 shadow-xs overflow-x-auto">
-    
-    <!-- 左侧：侧边栏开关 + 内置真题切换 + 本地文件加载 -->
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button id="btnToggleLeft" title="显示/隐藏缩略图栏" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+    <!-- 左侧：品牌 + 缩略图开关 + 试卷切换 + 本地上传 -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btnToggleLeft" title="显示/隐藏缩略图" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16"/></svg>
       </button>
 
-      <!-- 内置真题切换下拉框 -->
-      <div class="relative flex items-center">
-        <select id="presetExamSelect" title="切换内置真题" class="text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-lg pl-2.5 pr-7 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 cursor-pointer max-w-[190px] sm:max-w-[230px] truncate">
-          <!-- 由 JS 根据 PRESET_EXAMS 填充 -->
-        </select>
+      <div class="hidden xl:flex items-center gap-1.5 pr-1">
+        <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs">4</span>
+        <span class="text-sm font-bold text-slate-800 tracking-tight">四级真题在线</span>
+        <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">高级版</span>
       </div>
 
-      <!-- 打开本地 PDF -->
-      <label for="pdfFileInput" title="打开本地 PDF 文件" class="flex items-center gap-1 px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg cursor-pointer transition shadow-xs">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-        <span class="hidden sm:inline">本地 PDF</span>
+      <select id="presetExamSelect" title="切换内置真题" class="text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 cursor-pointer max-w-[175px] sm:max-w-[210px] truncate"></select>
+
+      <label for="pdfFileInput" title="加载本地 PDF 真题" class="flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg cursor-pointer transition">
+        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span class="hidden md:inline">本地PDF</span>
       </label>
       <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" class="hidden" />
 
-      <!-- 加载本地音频 -->
-      <label for="audioFileInput" title="加载本地听力音频 (.mp3/.wav/.m4a)" class="flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg cursor-pointer transition">
-        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
-        <span class="hidden md:inline">本地音频</span>
-      </label>
-      <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.m4a" class="hidden" />
+      <div class="h-5 w-px bg-slate-200"></div>
 
-      <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
-
-      <!-- 翻页控制 -->
+      <!-- 翻页 -->
       <div class="flex items-center gap-0.5 bg-slate-50 border border-slate-200 rounded-lg px-1 py-0.5">
-        <button id="btnPrevPage" title="上一页" class="p-1 rounded hover:bg-slate-200 text-slate-600 disabled:opacity-35 transition">
+        <button id="btnPrevPage" title="上一页" class="p-1 rounded hover:bg-slate-200 text-slate-600 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
         </button>
         <input id="pageInput" type="number" min="1" value="1" class="w-9 text-center text-xs font-medium bg-white border border-slate-200 rounded py-0.5 focus:outline-none focus:border-indigo-500" />
-        <span class="text-xs text-slate-500 pr-1">/ <span id="totalPages">0</span></span>
-        <button id="btnNextPage" title="下一页" class="p-1 rounded hover:bg-slate-200 text-slate-600 disabled:opacity-35 transition">
+        <span class="text-xs text-slate-500 pr-1">/ <span id="totalPages">1</span></span>
+        <button id="btnNextPage" title="下一页" class="p-1 rounded hover:bg-slate-200 text-slate-600 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
         </button>
       </div>
 
-      <!-- 缩放控制 -->
+      <!-- 缩放 -->
       <div class="flex items-center gap-0.5 bg-slate-50 border border-slate-200 rounded-lg px-1 py-0.5">
         <button id="btnZoomOut" title="缩小" class="p-1 rounded hover:bg-slate-200 text-slate-600 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
@@ -108,365 +127,608 @@
         <button id="btnZoomIn" title="放大" class="p-1 rounded hover:bg-slate-200 text-slate-600 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         </button>
-        <button id="btnFitWidth" title="适应画布宽度" class="px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200 rounded transition">适宽</button>
+        <button id="btnFitWidth" title="适合页宽" class="px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200 rounded transition">适宽</button>
+        <button id="btnZoom100" title="100%原始比例" class="hidden sm:inline px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200 rounded transition">100%</button>
       </div>
     </div>
 
-    <!-- 中间：标注工具栏 -->
-    <div class="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1 shrink-0">
-      <button data-tool="pointer" title="浏览 / 拖动文字批注" class="tool-btn p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
+    <!-- 中间：双交互模式切换（划词查词 vs 手写标注） -->
+    <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+      <button id="btnModeLookup" class="mode-btn flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <span>划词查词</span>
       </button>
-      <button data-tool="pen" title="自由画笔" class="tool-btn p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+      <button id="btnModeAnnotate" class="mode-btn flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+        <span>手写标注</span>
       </button>
-      <button data-tool="highlighter" title="半透明荧光笔" class="tool-btn p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg>
-      </button>
-      <button data-tool="line" title="直线 / 下划线" class="tool-btn p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20L20 4"/></svg>
-      </button>
-      <button data-tool="rect" title="矩形框" class="tool-btn p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg>
-      </button>
-      <button data-tool="text" title="文字批注（点击页面添加）" class="tool-btn p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7V5h16v2M12 5v14m-4 0h8"/></svg>
-      </button>
-      <button data-tool="eraser" title="橡皮擦（点击或划过删除标注）" class="tool-btn p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 19H9l-5-5 9-9 7 7-6 6M9 19l-4-4"/></svg>
-      </button>
-
-      <div class="h-4 w-px bg-slate-300 mx-0.5"></div>
-
-      <!-- 快捷颜色 -->
-      <div class="flex items-center gap-1 px-0.5">
-        <button data-color="#ef4444" title="红" class="color-dot w-4 h-4 rounded-full bg-red-500 ring-2 ring-offset-1 ring-transparent hover:scale-110 transition"></button>
-        <button data-color="#facc15" title="荧光黄" class="color-dot w-4 h-4 rounded-full bg-yellow-400 ring-2 ring-offset-1 ring-transparent hover:scale-110 transition"></button>
-        <button data-color="#4f46e5" title="靛蓝" class="color-dot w-4 h-4 rounded-full bg-indigo-600 ring-2 ring-offset-1 ring-transparent hover:scale-110 transition"></button>
-        <button data-color="#10b981" title="翠绿" class="color-dot w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-offset-1 ring-transparent hover:scale-110 transition"></button>
-        <button data-color="#ec4899" title="粉红" class="color-dot w-4 h-4 rounded-full bg-pink-500 ring-2 ring-offset-1 ring-transparent hover:scale-110 transition"></button>
-        <button data-color="#1e293b" title="深黑" class="color-dot w-4 h-4 rounded-full bg-slate-800 ring-2 ring-offset-1 ring-transparent hover:scale-110 transition"></button>
-        <input id="customColor" type="color" value="#ef4444" title="自定义颜色" class="w-4 h-4 rounded cursor-pointer border-0 bg-transparent p-0" />
-      </div>
-
-      <!-- 线宽 -->
-      <div class="flex items-center gap-1 pl-1 pr-1" title="线宽">
-        <input id="lineWidthSlider" type="range" min="1" max="14" value="3" class="w-14 accent-indigo-600 cursor-pointer" />
-        <span id="lineWidthVal" class="text-[11px] text-slate-500 w-3.5 text-right">3</span>
-      </div>
     </div>
 
-    <!-- 右侧：自动保存状态 + 撤销/重做/清空/导出/助手栏 -->
-    <div class="flex items-center gap-1 shrink-0">
-      <span id="saveStatusPill" class="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-        已自动保存
+    <!-- 右侧：自动保存状态 + 助手栏开关 -->
+    <div class="flex items-center gap-2 shrink-0">
+      <span id="saveStatusPill" class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 已自动保存
       </span>
-      <button id="btnUndo" title="撤销 (Ctrl+Z)" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-35 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 010 10H9M3 10l4-4M3 10l4 4"/></svg>
-      </button>
-      <button id="btnRedo" title="重做 (Ctrl+Y)" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-35 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 000 10h4m6-10l-4-4m4 4l-4 4"/></svg>
-      </button>
-      <button id="btnClearPage" title="清空当前页标注" class="p-1.5 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-      </button>
-      <button id="btnExportPng" title="导出当前页带标注 PNG" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-      </button>
-      <button id="btnBackupMenu" title="导出/导入 JSON 标注备份" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-      </button>
-      <div class="h-5 w-px bg-slate-200 mx-0.5"></div>
       <a href="./index.html" title="返回摘要写作模拟系统首页" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
         <span class="hidden sm:inline">返回首页</span>
       </a>
-      <button id="btnToggleRight" title="显示/隐藏四级刷题助手" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition">
+      <button id="btnToggleRight" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200/60 transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-        <span class="hidden lg:inline">刷题助手</span>
+        <span class="hidden sm:inline">工作台</span>
       </button>
     </div>
   </header>
 
-  <!-- ==================== 2. 听力播放器控制条 ==================== -->
-  <section id="audioBar" class="bg-slate-50 border-b border-slate-200 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
-    <audio id="audioEl" preload="metadata"></audio>
+  <!-- ==================== 2. 手写标注子工具栏（仅在标注模式展开） ==================== -->
+  <div id="annotateToolbar" class="hidden bg-indigo-50/70 border-b border-indigo-200/80 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0 overflow-x-auto z-20">
+    <div class="flex items-center gap-1 shrink-0">
+      <span class="text-[11px] font-semibold text-indigo-800 mr-1">标注工具:</span>
+      <button data-tool="pen" title="自由画笔" class="tool-btn px-2 py-1 rounded-lg text-xs font-medium transition">画笔</button>
+      <button data-tool="highlighter" title="半透明荧光笔" class="tool-btn px-2 py-1 rounded-lg text-xs font-medium transition">荧光笔</button>
+      <button data-tool="line" title="直线/下划线" class="tool-btn px-2 py-1 rounded-lg text-xs font-medium transition">下划线</button>
+      <button data-tool="rect" title="矩形框" class="tool-btn px-2 py-1 rounded-lg text-xs font-medium transition">矩形框</button>
+      <button data-tool="text" title="文字便签" class="tool-btn px-2 py-1 rounded-lg text-xs font-medium transition">便签</button>
+      <button data-tool="eraser" title="橡皮擦" class="tool-btn px-2 py-1 rounded-lg text-xs font-medium transition">橡皮</button>
 
-    <!-- 左侧：播放控制 + 快退/快进 + 曲目名 -->
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button id="btnAudioPlay" title="播放 / 暂停" class="w-8 h-8 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-xs transition">
-        <svg id="iconPlay" class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-        <svg id="iconPause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-      </button>
+      <div class="h-4 w-px bg-indigo-200 mx-1"></div>
 
-      <button id="btnAudioBack5" title="后退 5 秒" class="px-2 py-1 text-[11px] font-medium bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-md transition">-5秒</button>
-      <button id="btnAudioFwd5" title="前进 5 秒" class="px-2 py-1 text-[11px] font-medium bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-md transition">+5秒</button>
+      <div class="flex items-center gap-1">
+        <button data-color="#ef4444" class="color-dot w-4 h-4 rounded-full bg-red-500 ring-2 ring-offset-1 ring-transparent"></button>
+        <button data-color="#facc15" class="color-dot w-4 h-4 rounded-full bg-yellow-400 ring-2 ring-offset-1 ring-transparent"></button>
+        <button data-color="#4f46e5" class="color-dot w-4 h-4 rounded-full bg-indigo-600 ring-2 ring-offset-1 ring-transparent"></button>
+        <button data-color="#10b981" class="color-dot w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-offset-1 ring-transparent"></button>
+        <button data-color="#1e293b" class="color-dot w-4 h-4 rounded-full bg-slate-800 ring-2 ring-offset-1 ring-transparent"></button>
+        <input id="customColor" type="color" value="#ef4444" class="w-4 h-4 rounded cursor-pointer border-0 bg-transparent p-0" />
+      </div>
 
-      <span id="audioTrackName" class="text-xs font-medium text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md max-w-[160px] sm:max-w-[220px] truncate">
-        未加载音频
-      </span>
+      <div class="flex items-center gap-1 ml-2">
+        <span class="text-[11px] text-slate-600">粗细</span>
+        <input id="lineWidthSlider" type="range" min="1" max="12" value="3" class="w-16 accent-indigo-600 cursor-pointer" />
+        <span id="lineWidthVal" class="text-[11px] text-slate-600 w-4">3</span>
+      </div>
     </div>
 
-    <!-- 中间：可拖动进度条 + 时间 -->
-    <div class="flex-1 min-w-[180px] flex items-center gap-2">
+    <div class="flex items-center gap-1 shrink-0">
+      <button id="btnUndo" title="撤销 (Ctrl+Z)" class="px-2 py-1 text-xs font-medium bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40">撤销</button>
+      <button id="btnRedo" title="重做 (Ctrl+Y)" class="px-2 py-1 text-xs font-medium bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40">重做</button>
+      <button id="btnClearPage" class="px-2 py-1 text-xs font-medium bg-white border border-red-200 text-red-600 rounded-lg hover:bg-red-50">清空本页</button>
+      <button id="btnExportPng" class="px-2 py-1 text-xs font-medium bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">导出PNG</button>
+    </div>
+  </div>
+
+  <!-- ==================== 3. 听力音频控制条 ==================== -->
+  <section id="audioBar" class="bg-slate-50 border-b border-slate-200 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+    <audio id="audioEl" preload="metadata"></audio>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnAudioPlay" title="播放/暂停" class="w-7 h-7 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-xs transition">
+        <svg id="iconPlay" class="w-3.5 h-3.5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="iconPause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </button>
+      <button id="btnAudioBack5" class="px-2 py-0.5 text-[11px] font-medium bg-white border border-slate-200 hover:bg-slate-100 rounded-md">-5s</button>
+      <button id="btnAudioFwd5" class="px-2 py-0.5 text-[11px] font-medium bg-white border border-slate-200 hover:bg-slate-100 rounded-md">+5s</button>
+      <span id="audioTrackName" class="text-xs font-medium text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md max-w-[150px] sm:max-w-[200px] truncate">未加载音频</span>
+    </div>
+
+    <div class="flex-1 min-w-[160px] flex items-center gap-2">
       <span id="audioCurTime" class="text-[11px] font-mono text-slate-600 w-10 text-right">00:00</span>
       <input id="audioSeek" type="range" min="0" max="100" value="0" step="0.1" class="audio-range flex-1 cursor-pointer" />
       <span id="audioDurTime" class="text-[11px] font-mono text-slate-500 w-10">00:00</span>
     </div>
 
-    <!-- 右侧：倍速 + A-B 复读 + 音量 -->
     <div class="flex items-center gap-1.5 shrink-0">
-      <select id="audioSpeed" title="播放倍速" class="text-[11px] font-medium bg-white border border-slate-200 rounded-md px-1.5 py-1 text-slate-700 focus:outline-none focus:border-indigo-500 cursor-pointer">
+      <select id="audioSpeed" title="倍速" class="text-[11px] font-medium bg-white border border-slate-200 rounded-md px-1.5 py-0.5 text-slate-700 cursor-pointer">
         <option value="0.75">0.75x</option>
         <option value="1" selected>1.0x</option>
         <option value="1.25">1.25x</option>
         <option value="1.5">1.5x</option>
       </select>
-
-      <button id="btnABLoop" title="A-B 复读机：点击设A点 → 再点设B点循环 → 第三次清除" class="flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 rounded-md transition">
-        <span>A-B 复读</span>
+      <button id="btnABLoop" title="A-B 区间复读：第1次设A，第2次设B并循环，第3次清除" class="flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-white border border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 rounded-md transition">
+        <span>A-B复读</span>
         <span id="abBadge" class="hidden text-[10px] font-mono bg-indigo-600 text-white px-1 rounded"></span>
       </button>
-
-      <div class="hidden sm:flex items-center gap-1 pl-1">
-        <button id="btnAudioMute" title="静音切换" class="p-1 text-slate-600 hover:text-slate-900 transition">
-          <svg id="iconVolOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z"/></svg>
-          <svg id="iconVolOff" class="w-4 h-4 hidden text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
-        </button>
-        <input id="audioVol" type="range" min="0" max="1" step="0.05" value="1" class="audio-range w-16 cursor-pointer" />
-      </div>
+      <label for="audioFileInput" class="px-2 py-0.5 text-[11px] font-medium bg-white border border-slate-200 hover:bg-slate-100 text-indigo-700 rounded-md cursor-pointer transition">本地音频</label>
+      <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.m4a" class="hidden" />
     </div>
   </section>
 
-  <!-- 友好提示横幅（当 GitHub 预设文件 404 时显示） -->
-  <div id="missingFileBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-800 flex items-center justify-between gap-2 shrink-0">
+  <!-- 友好提示横幅（托管 PDF 未找到时显示） -->
+  <div id="fallbackBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-800 flex items-center justify-between gap-2 shrink-0">
     <div class="flex items-center gap-2">
-      <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-      <span id="missingFileText">未找到预设文件。</span>
+      <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span id="fallbackBannerText">未检测到托管 PDF，已自动加载可交互体验页（支持直接点击单词查词，或将本地 PDF 拖入页面）。</span>
     </div>
-    <button id="btnCloseBanner" class="text-amber-700 hover:text-amber-900 font-medium px-2 py-0.5 rounded hover:bg-amber-100">关闭</button>
+    <button id="btnCloseBanner" class="text-amber-700 hover:text-amber-900 font-medium px-2 py-0.5 rounded hover:bg-amber-100 shrink-0">知道了</button>
   </div>
 
-  <!-- ==================== 3. 主工作区 ==================== -->
+  <!-- ==================== 4. 主工作区 ==================== -->
   <div class="flex-1 flex overflow-hidden relative">
 
-    <!-- 左侧：可折叠缩略图栏 -->
-    <aside id="leftSidebar" class="w-44 bg-white border-r border-slate-200 flex flex-col shrink-0 transition-all duration-200 overflow-hidden">
+    <!-- 左侧：缩略图栏 -->
+    <aside id="leftSidebar" class="hidden md:flex w-40 bg-white border-r border-slate-200 flex-col shrink-0 overflow-hidden">
       <div class="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
-        <span class="text-xs font-semibold text-slate-600">页面缩略图</span>
-        <span id="fileNameBadge" class="text-[11px] text-slate-400 truncate max-w-[80px]">演示页</span>
+        <span class="text-xs font-semibold text-slate-600">页面导航</span>
+        <span id="fileNameBadge" class="text-[10px] text-slate-400 truncate max-w-[72px]">体验页</span>
       </div>
-      <div id="thumbnailList" class="flex-1 overflow-y-auto p-2.5 space-y-2.5 bg-slate-50/50"></div>
+      <div id="thumbnailList" class="flex-1 overflow-y-auto p-2 space-y-2 bg-slate-50/50"></div>
     </aside>
 
-    <!-- 中央：PDF 与标注双层画布区（支持拖入 PDF 或音频） -->
-    <main id="canvasViewport" class="flex-1 overflow-auto bg-slate-100 flex justify-center items-start p-5 relative">
+    <!-- 中央：PDF / 体验页 + 文本层 + 标注层 -->
+    <main id="canvasViewport" class="flex-1 overflow-auto bg-slate-100 flex justify-center items-start p-4 sm:p-6 relative">
       <!-- 拖拽覆盖提示 -->
       <div id="dropOverlay" class="hidden fixed inset-0 bg-indigo-600/15 backdrop-blur-[1px] z-40 border-4 border-dashed border-indigo-500 flex items-center justify-center pointer-events-none">
         <div class="bg-white px-6 py-4 rounded-2xl shadow-xl text-sm font-semibold text-indigo-700">
-          松开鼠标以加载 PDF 真题或 MP3/WAV 听力音频
+          松开鼠标即可加载本地 PDF 真题或 MP3 听力音频
         </div>
       </div>
 
-      <!-- 双层画布容器 -->
+      <!-- 纸张容器 -->
       <div id="pageContainer" class="relative bg-white shadow-lg rounded-sm overflow-hidden shrink-0 my-1 border border-slate-200">
+        <!-- PDF 渲染层 -->
         <canvas id="pdfCanvas" class="block"></canvas>
-        <canvas id="annoCanvas" class="absolute inset-0 w-full h-full"></canvas>
+        <!-- 可交互体验页 DOM 层（无外部 PDF 时展示） -->
+        <div id="demoPageLayer" class="hidden bg-white text-slate-800 p-8 sm:p-12 leading-relaxed select-text"></div>
+        <!-- PDF.js 透明文本层（用于划词查词与生词高亮） -->
+        <div id="textLayer" class="textLayer"></div>
+        <!-- 归一化手写标注层 -->
+        <canvas id="annoCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
       </div>
     </main>
 
-    <!-- 右侧：可折叠“四级刷题助手” -->
-    <aside id="rightSidebar" class="w-80 bg-white border-l border-slate-200 flex flex-col shrink-0 transition-all duration-200 overflow-y-auto">
-      
-      <!-- 模块 1：四级模块倒计时 -->
-      <div class="p-3.5 border-b border-slate-100">
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            模块倒计时
-          </h3>
-          <span id="timerStatus" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">就绪</span>
+    <!-- 右侧：4标签高级工作台 -->
+    <aside id="rightSidebar" class="w-full sm:w-96 bg-white border-l border-slate-200 flex flex-col shrink-0 overflow-hidden z-20">
+      <!-- 顶部 4 个主标签 -->
+      <div class="grid grid-cols-4 border-b border-slate-200 bg-slate-50 text-xs font-semibold shrink-0">
+        <button data-rtab="sheet" class="rtab-btn py-2.5 border-b-2 transition">答题判分</button>
+        <button data-rtab="write" class="rtab-btn py-2.5 border-b-2 transition">作文翻译</button>
+        <button data-rtab="vocab" class="rtab-btn py-2.5 border-b-2 transition">生词本</button>
+        <button data-rtab="sync" class="rtab-btn py-2.5 border-b-2 transition">记录同步</button>
+      </div>
+
+      <!-- ===== Tab 1: 答题卡 & 判分 ===== -->
+      <div id="rtab-sheet" class="rtab-panel flex-1 flex flex-col overflow-hidden">
+        <!-- 紧凑倒计时 -->
+        <div class="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <span id="timerDisplay" class="text-base font-bold font-mono text-slate-800 bg-white px-2.5 py-0.5 rounded-lg border border-slate-200">40:00</span>
+            <select id="timerPresetSelect" class="text-[11px] bg-white border border-slate-200 rounded-md px-1.5 py-1 text-slate-600 cursor-pointer">
+              <option value="30">写作 30m</option>
+              <option value="25">听力 25m</option>
+              <option value="40" selected>阅读 40m</option>
+              <option value="30">翻译 30m</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="btnTimerToggle" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-medium rounded-lg transition">开始</button>
+            <button id="btnTimerReset" class="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-medium rounded-lg transition">重置</button>
+          </div>
         </div>
 
-        <div id="timerDisplay" class="text-2xl font-bold text-center font-mono text-slate-800 bg-slate-50 rounded-xl py-2 mb-2.5 border border-slate-200">
-          40:00
+        <!-- 判分成绩摘要栏（交卷后显示） -->
+        <div id="gradeSummaryCard" class="hidden mx-3.5 mt-3 p-3 rounded-xl bg-indigo-50 border border-indigo-200 shrink-0">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-indigo-900">本次客观题判分结果</span>
+            <span id="gradeAccuracyBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-600 text-white">0%</span>
+          </div>
+          <div id="gradeBreakdownText" class="text-[11px] text-indigo-800/90 leading-relaxed"></div>
+          <div class="text-[10px] text-indigo-600 mt-1">点击下方任意题号可查看详细解析卡片</div>
         </div>
 
-        <div class="grid grid-cols-4 gap-1 mb-2.5">
-          <button data-minutes="30" class="preset-timer py-1 text-[11px] font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 rounded-md transition">写作 30m</button>
-          <button data-minutes="25" class="preset-timer py-1 text-[11px] font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 rounded-md transition">听力 25m</button>
-          <button data-minutes="40" class="preset-timer py-1 text-[11px] font-medium bg-indigo-50 text-indigo-700 rounded-md transition">阅读 40m</button>
-          <button data-minutes="30" class="preset-timer py-1 text-[11px] font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 rounded-md transition">翻译 30m</button>
+        <!-- 分区切换 -->
+        <div class="px-3.5 pt-3 pb-2 shrink-0">
+          <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg text-[11px] font-medium">
+            <button data-sec="listening" class="sec-tab py-1 rounded-md transition">听力 1-25</button>
+            <button data-sec="banked" class="sec-tab py-1 rounded-md transition">选词 26-35</button>
+            <button data-sec="matching" class="sec-tab py-1 rounded-md transition">匹配 36-45</button>
+            <button data-sec="reading" class="sec-tab py-1 rounded-md transition">阅读 46-55</button>
+          </div>
         </div>
 
-        <div class="flex gap-2">
-          <button id="btnTimerToggle" class="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition">开始计时</button>
-          <button id="btnTimerReset" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-lg transition">重置</button>
+        <!-- 答题卡网格区 -->
+        <div id="answerSheetContainer" class="flex-1 overflow-y-auto px-3.5 pb-3 space-y-1.5"></div>
+
+        <!-- 内联解析卡片（点击已判分题号显示） -->
+        <div id="explanationCard" class="hidden mx-3.5 mb-2.5 p-3 rounded-xl bg-amber-50/90 border border-amber-200 text-xs shrink-0">
+          <div class="flex items-center justify-between mb-1">
+            <span id="expTitle" class="font-bold text-amber-900">第 46 题解析</span>
+            <button id="btnCloseExp" class="text-amber-700 hover:text-amber-900 text-[11px]">收起</button>
+          </div>
+          <div id="expBody" class="text-slate-700 leading-relaxed"></div>
+        </div>
+
+        <!-- 底部操作按钮：交卷判分 & 清除二刷 -->
+        <div class="p-3 border-t border-slate-200 bg-slate-50 flex gap-2 shrink-0">
+          <button id="btnSubmitGrade" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-xs transition">
+            一键交卷判分
+          </button>
+          <button id="btnClearRedo" class="px-3 py-2 bg-white hover:bg-red-50 text-slate-700 hover:text-red-600 border border-slate-200 hover:border-red-200 text-xs font-medium rounded-xl transition">
+            清除答案二刷
+          </button>
         </div>
       </div>
 
-      <!-- 模块 2：四级全卷分栏答题卡 -->
-      <div class="p-3.5 border-b border-slate-100">
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            四级全卷答题卡
-          </h3>
-          <button id="btnResetAnswers" class="text-[11px] text-slate-400 hover:text-red-500 transition">清空答案</button>
+      <!-- ===== Tab 2: 我的作文 & 翻译 ===== -->
+      <div id="rtab-write" class="rtab-panel hidden flex-1 flex flex-col overflow-hidden">
+        <div class="p-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <div class="flex gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+            <button data-wtab="writing" class="wtab-btn px-3 py-1 rounded-md transition">Part I 写作</button>
+            <button data-wtab="translation" class="wtab-btn px-3 py-1 rounded-md transition">Part IV 翻译</button>
+          </div>
+          <span id="wordCountBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">0 词</span>
         </div>
 
-        <!-- 答题卡标签页 -->
-        <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-lg mb-2.5 text-[11px] font-medium">
-          <button data-tab="listening" class="ans-tab py-1 rounded-md transition">听力 1-25</button>
-          <button data-tab="banked" class="ans-tab py-1 rounded-md transition">选词 26-35</button>
-          <button data-tab="matching" class="ans-tab py-1 rounded-md transition">匹配 36-45</button>
-          <button data-tab="reading" class="ans-tab py-1 rounded-md transition">阅读 46-55</button>
+        <div class="flex-1 overflow-y-auto p-3.5 space-y-3">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed select-text">
+            <div class="font-semibold text-slate-800 mb-1" id="writePromptTitle">写作题目</div>
+            <div id="writePromptText"></div>
+          </div>
+
+          <textarea id="writeTextarea" rows="10" placeholder="在此输入你的英文作文或译文（自动保存至本地）..." class="w-full p-3 text-sm leading-relaxed bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-y select-text"></textarea>
+
+          <!-- 折叠参考范文与解析 -->
+          <div class="border border-indigo-200 rounded-xl overflow-hidden">
+            <button id="btnToggleRef" class="w-full px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold flex items-center justify-between transition">
+              <span>查看参考范文 / 译文与结构解析</span>
+              <svg id="refChevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div id="refContentBox" class="hidden p-3 bg-white text-xs text-slate-700 leading-relaxed space-y-2.5 select-text border-t border-indigo-100"></div>
+          </div>
         </div>
-
-        <!-- 答题卡内容区 -->
-        <div id="answerSheetContainer" class="max-h-56 overflow-y-auto pr-1 space-y-1.5 mb-3"></div>
-
-        <button id="btnCopyAnswers" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg flex items-center justify-center gap-1.5 transition shadow-xs">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3"/></svg>
-          一键复制答案与笔记
-        </button>
       </div>
 
-      <!-- 模块 3：生词与错题笔记 -->
-      <div class="p-3.5 flex-1 flex flex-col">
-        <h3 class="text-xs font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
-          <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-          生词与错题笔记（按卷自动保存）
-        </h3>
-        <textarea id="notesArea" placeholder="记录定位词、同义替换、听力转折词、翻译草稿..." class="flex-1 min-h-[110px] w-full p-2.5 text-xs leading-relaxed bg-slate-50 border border-slate-200 rounded-xl resize-none focus:outline-none focus:border-indigo-500 focus:bg-white transition select-text"></textarea>
+      <!-- ===== Tab 3: 生词本 ===== -->
+      <div id="rtab-vocab" class="rtab-panel hidden flex-1 flex flex-col overflow-hidden">
+        <div class="p-3 border-b border-slate-100 space-y-2 shrink-0">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">我的生词本 <span id="vocabCountBadge" class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px]">0</span></span>
+            <div class="flex gap-1.5">
+              <button id="btnExportVocabPdf" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-medium rounded-lg transition">导出中英 PDF</button>
+              <button id="btnExportVocabCsv" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium rounded-lg transition">CSV</button>
+            </div>
+          </div>
+          <input id="vocabSearchInput" type="text" placeholder="搜索生词或中文释义..." class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div id="vocabListContainer" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+      </div>
+
+      <!-- ===== Tab 4: 同步与记录 ===== -->
+      <div id="rtab-sync" class="rtab-panel hidden flex-1 overflow-y-auto p-3.5 space-y-4">
+        <!-- 刷题历史 -->
+        <div>
+          <h4 class="text-xs font-bold text-slate-800 mb-2 flex items-center justify-between">
+            <span>刷题判分记录</span>
+            <span id="historyCount" class="text-[11px] font-normal text-slate-400">0 条</span>
+          </h4>
+          <div id="historyList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
+
+        <!-- 本地 JSON 备份 -->
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <h4 class="text-xs font-bold text-slate-800">本地全量备份</h4>
+          <p class="text-[11px] text-slate-500">包含所有试卷的答题卡、作文、翻译、手写标注、生词本与历史记录。</p>
+          <div class="flex gap-2">
+            <button id="btnExportJson" class="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition">导出记录 (.json)</button>
+            <label for="jsonImportInput" class="flex-1 py-1.5 text-center bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium rounded-lg cursor-pointer transition">导入记录 (.json)</label>
+            <input type="file" id="jsonImportInput" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
+        <!-- GitHub Gist 多设备云同步 -->
+        <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-indigo-900">GitHub Gist 多设备云同步</h4>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-medium">免费零后端</span>
+          </div>
+          <p class="text-[11px] text-indigo-800/80 leading-relaxed">填入拥有 <code class="bg-white px-1 rounded">gist</code> 权限的 GitHub Token（仅保存在本机浏览器），即可在电脑/平板间同步生词本与刷题记录。</p>
+          <div class="space-y-1.5">
+            <input id="gistTokenInput" type="password" placeholder="GitHub Personal Access Token (ghp_...)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-indigo-200 rounded-lg focus:outline-none focus:border-indigo-500" />
+            <input id="gistIdInput" type="text" placeholder="Gist ID（首次推送将自动创建并填入）" class="w-full px-2.5 py-1.5 text-xs bg-white border border-indigo-200 rounded-lg focus:outline-none focus:border-indigo-500 font-mono" />
+          </div>
+          <div class="flex gap-2">
+            <button id="btnGistPush" class="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition">推送到云端 (Push)</button>
+            <button id="btnGistPull" class="flex-1 py-1.5 bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-medium rounded-lg transition">从云端拉取 (Pull)</button>
+          </div>
+          <div id="gistStatusText" class="text-[11px] text-indigo-700"></div>
+        </div>
       </div>
     </aside>
   </div>
 
-  <!-- ==================== 弹窗：文字批注 ==================== -->
+  <!-- ==================== 5. 悬浮查词卡片 ==================== -->
+  <div id="dictPopup" class="hidden fixed z-50 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3.5 text-xs">
+    <div class="flex items-start justify-between gap-2 mb-1.5">
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span id="dictWord" class="text-base font-bold text-slate-900">word</span>
+          <button id="btnDictSpeak" title="发音" class="p-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z"/></svg>
+          </button>
+        </div>
+        <div id="dictPhonetic" class="text-[11px] text-slate-400 font-mono"></div>
+      </div>
+      <button id="btnDictClose" class="text-slate-400 hover:text-slate-700 p-0.5">✕</button>
+    </div>
+    <div id="dictZh" class="text-slate-800 font-medium mb-1 leading-relaxed">查询中...</div>
+    <div id="dictEn" class="text-[11px] text-slate-500 mb-3 leading-relaxed max-h-20 overflow-y-auto"></div>
+    <button id="btnAddVocab" class="w-full py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl transition shadow-xs">
+      加入生词本并标记
+    </button>
+  </div>
+
+  <!-- ==================== 6. 文字便签弹窗 & 确认弹窗 ==================== -->
   <div id="textModal" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-4">
-      <h4 id="textModalTitle" class="text-sm font-semibold text-slate-800 mb-2">添加文字批注</h4>
-      <textarea id="textModalInput" rows="3" placeholder="输入批注内容（如：定位句、同义替换、生词释义）..." class="w-full p-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 mb-3 select-text"></textarea>
-      <div class="flex items-center justify-between">
-        <button id="btnTextDelete" class="hidden px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg transition">删除批注</button>
-        <div class="flex gap-2 ml-auto">
-          <button id="btnTextCancel" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition">取消</button>
-          <button id="btnTextSave" class="px-4 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition">确定</button>
-        </div>
+      <h4 class="text-sm font-semibold text-slate-800 mb-2">添加文字便签</h4>
+      <textarea id="textModalInput" rows="3" placeholder="输入定位句、同义替换或笔记..." class="w-full p-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 mb-3"></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="btnTextCancel" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+        <button id="btnTextSave" class="px-4 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">保存</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 弹窗：清空当前页确认 ==================== -->
   <div id="confirmModal" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs p-5 text-center">
-      <h4 class="text-sm font-semibold text-slate-800 mb-1.5">清空当前页标注？</h4>
-      <p class="text-xs text-slate-500 mb-4">清空后仍可通过“撤销 (Ctrl+Z)”恢复。</p>
+      <h4 id="confirmTitle" class="text-sm font-semibold text-slate-800 mb-1.5">确认操作？</h4>
+      <p id="confirmDesc" class="text-xs text-slate-500 mb-4"></p>
       <div class="flex justify-center gap-2">
-        <button id="btnConfirmCancel" class="px-4 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">取消</button>
-        <button id="btnConfirmOk" class="px-4 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition">确认清空</button>
+        <button id="btnConfirmCancel" class="px-4 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">取消</button>
+        <button id="btnConfirmOk" class="px-4 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg">确认</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 弹窗：JSON 标注备份导出/导入 ==================== -->
-  <div id="backupModal" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs p-5">
-      <h4 class="text-sm font-semibold text-slate-800 mb-1">标注与答题卡备份</h4>
-      <p class="text-xs text-slate-500 mb-4">导出当前试卷的所有标注、答题卡与笔记为 JSON 文件，可在其他设备导入恢复。</p>
-      <div class="space-y-2">
-        <button id="btnExportJson" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-xl transition">导出当前卷备份 (.json)</button>
-        <label for="jsonImportInput" class="block w-full py-2 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium rounded-xl cursor-pointer transition">导入备份文件 (.json)</label>
-        <input type="file" id="jsonImportInput" accept=".json,application/json" class="hidden" />
-      </div>
-      <button id="btnBackupClose" class="mt-3 w-full py-1.5 text-xs text-slate-500 hover:text-slate-700">关闭</button>
-    </div>
-  </div>
-
-  <!-- ==================== Toast 提示容器 ==================== -->
+  <!-- Toast 容器 -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
     // =========================================================================
-    // 【GitHub Pages 内置真题与音频配置区】
-    // 将 PDF 放入仓库的 pdfs/ 文件夹，MP3 放入 audio/ 文件夹，在此添加配置即可
+    // 【1. 内置真题、音频与答案解析库】
+    // 部署到 GitHub Pages 时，将 PDF 放入 pdfs/，MP3 放入 audio/ 即可自动加载
     // =========================================================================
     const PRESET_EXAMS = [
       {
-        id: 'demo',
-        title: '内置演示：四级阅读示例页（无需外部文件）',
-        pdfUrl: null,
-        audioUrl: null
-      },
-      {
-        id: 'cet4-2026-06-1',
+        id: '2026-06-1',
         title: '2026年6月 四级第1套',
         pdfUrl: './pdfs/cet4-2026-06-1.pdf',
-        audioUrl: './audio/cet4-2026-06-1.mp3'
+        audioUrl: './audio/cet4-2026-06-1.mp3',
+        answers: {
+          // 听力 1-25
+          1:"C",2:"B",3:"A",4:"D",5:"B",6:"D",7:"C",8:"A",9:"A",10:"B",
+          11:"C",12:"D",13:"D",14:"B",15:"A",16:"B",17:"D",18:"C",19:"A",20:"D",
+          21:"A",22:"C",23:"C",24:"B",25:"D",
+          // 选词填空 26-35
+          26:"N",27:"A",28:"I",29:"K",30:"F",31:"O",32:"C",33:"G",34:"J",35:"D",
+          // 段落匹配 36-45
+          36:"C",37:"I",38:"E",39:"L",40:"A",41:"F",42:"J",43:"B",44:"D",45:"G",
+          // 仔细阅读 46-55
+          46:"D",47:"A",48:"D",49:"C",50:"B",51:"A",52:"B",53:"C",54:"A",55:"D"
+        },
+        explanations: {
+          1:"【因果定位】after his 6-year-old son ordered a virtual buffet of food from several restaurants。",
+          2:"【计划动作】The father is planning to change his password.",
+          3:"【研究内容】They examined how visitors affected the behaviour of more than 250 species in zoos.",
+          4:"【因果连词】born and raised in zoos, and so have likely become used to the presence of humans.",
+          5:"【新闻首句】Denver is suspending its popular electric bike incentive program.",
+          6:"【资格补贴】Residents who met certain income qualifications could qualify for $1,200.",
+          7:"【未来计划】The city expects to resume the program early next year.",
+          8:"【转折强调】but my favorite is the coin collection.",
+          9:"【直接描述】The streets are narrow but beautiful with plenty of charm.",
+          10:"【总体评价】It's very famous and pretty.",
+          11:"【先后顺序】Let me ask her first, but I'm sure she'll be up for it.",
+          12:"【开篇求助】Can you give me advice about being successful at a new job?",
+          13:"【最高级信号】The most important thing... is to understand your role from multiple perspectives.",
+          14:"【情绪对象】I'm feeling a bit uneasy about meeting my boss as well.",
+          15:"【核心建议】get to know the people who have decision-making authority (decision-makers).",
+          16:"【转折否定】However, research indicates that this is not actually the case.",
+          17:"【指代回指】Emotion is what really drives the purchasing behaviors...",
+          18:"【核心动作】The key is to highlight the emotional response a consumer will have...",
+          19:"【段首结论】Americans are consuming and breathing in a lot of plastic.",
+          20:"【最高级来源】air, bottled water and seafood were the biggest sources...",
+          21:"【未知信息】It's not yet known how much plastic is contained in the remaining 85%...",
+          22:"【数字比例】55% (over half) said they owned at least one pet.",
+          23:"【排比列举】almost three-quarters said their pets provided a sense of purpose.",
+          24:"【转折缺点】However, people did report a few disadvantages to pet ownership.",
+          25:"【研究结论】interacting with pets can bring many of the same benefits as human social support.",
+          26:"N) squeezed：资本家从工人阶级压榨(squeezed)每一盎司剩余价值。",
+          27:"A) available：形容词作后置定语，goods available to the working class。",
+          28:"I) increased：由下句 this improvement 提示生活水平总体上升(increased)。",
+          29:"K) occurred：不及物动词过去式，指这种改善何时发生(occurred)。",
+          30:"F) exactly：副词修饰 define，意为准确定义(define exactly)。",
+          31:"O) typically：副词，历史学家通常(typically)使用实际收入作为衡量标准。",
+          32:"C) earned：过去分词作定语，与 adjusted 并列，意为赚取的钱(money earned)。",
+          33:"G) exhausting：形容词修饰 debate，意为漫长令人疲惫的辩论。",
+          34:"J) interpret：to 后接动词原形，意为解读/解释(interpret)工业革命如何受其他事件影响。",
+          35:"D) effect：形容词 positive 后接单数名词，意为积极影响(positive effect)。",
+          36:"C段：three-year-old daughter instantly to sleep until we bumped down。",
+          37:"I段：luxurious lodge... dinner... mouth-watering（极其美味）。",
+          38:"E段：Lots of people come here for the fantastic fishing spots。",
+          39:"L段：famous musician Paul McCartney's application to buy a property was turned down。",
+          40:"A段：terrible jetlag, Wide awake at 3:30 am... most incredible night sky。",
+          41:"F段：like what Waiheke Island was in the 1970s (half a century ago)。",
+          42:"J段：hour-long walk to Kaitoke hot pools in the centre of the island。",
+          43:"B段：awarded Dark Sky Sanctuary status... distinguished quality of starry nights。",
+          44:"D段：no public facilities... rely on solar and wind energy。",
+          45:"G段：It's odd... more light pollution on the northern side coming from Fiji。",
+          46:"D：第1段，餐桌想要最好的，但钱包预算有限（wallet can only stretch so far）。",
+          47:"A：第2段，Science won't give a clear-cut answer（是否更好仍不确定）。",
+          48:"D：第4段，no big difference from a food-safety perspective（无实质差异）。",
+          49:"C：第7段，organic agriculture may have a smaller environmental footprint。",
+          50:"B：末段，yields and efficiency could be significantly improved with research and money。",
+          51:"A：第3段，being selfish was more advantageous... The benefit may be short-lived。",
+          52:"B：第4段，overwhelming evidence for genetic effects on behaviors。",
+          53:"C：第5段，identified a gene linked to altruistic behavior。",
+          54:"A：第6段，may have evolved first among relatives (individuals linked by blood)。",
+          55:"D：末段，Culture, schooling and parenting are important determinants（可后天培养）。"
+        },
+        writing: {
+          prompt: 'Suppose it is proposed that university students should be required to participate in at least one research project. Write a response stating what you think of the proposal in terms of its necessity and practicality. (120-180 words)',
+          ref: `Requiring university students to take part in at least one research project is a proposal worth supporting, provided it is implemented flexibly and students can choose topics that interest them. From my perspective, such a policy is both necessary and practical for most undergraduates.\n\nFirst, it is necessary because research experience bridges the gap between textbook knowledge and real-world problem solving. Through a well-designed project, students learn to ask meaningful questions, collect reliable data, and think critically. These abilities are essential for their future careers. Second, it is practical because universities already have laboratories, supervisors, and course projects in place. A single semester-long project can fit into the existing curriculum without placing too much burden on students.\n\nTherefore, I support the proposal. It helps students develop practical skills that lectures alone cannot provide, and its flexible design makes it achievable for most universities.`,
+          zh: `要求大学生至少参与一项科研项目是一项值得支持的提案，前提是其能灵活实施，学生也能选择自己感兴趣的课题。在我看来，这项政策对大多数本科生而言既有必要又切实可行。\n\n首先，它很有必要，因为科研经历能够弥合课本知识与现实问题解决之间的鸿沟。通过一个设计良好的项目，学生学习提出有意义的问题、收集可靠的数据并进行批判性思考。这些能力对他们未来的职业生涯至关重要。其次，它也很可行，因为高校已经拥有实验室、指导教师和课程项目等资源。一个为期一学期的项目可以嵌入现有课程体系，不会给学生造成过重负担。\n\n因此，我支持这一提案。它帮助学生培养课堂讲授无法提供的实践技能，而灵活的设计也让大多数高校能够落实。`,
+          analysis: `• 【第 1 段】同义转述 + 明确立场：用 Requiring university students to take part in... 转述提案，并用 both necessary and practical 直接点出两个论证维度。\n• 【第 2 段】分论点 + 例子支撑：用 First/Second 分别对应必要性与可行性，给出 bridges the gap 与 universities already have... in place 等具体支撑。\n• 【第 3 段】重申立场并收束：用 Therefore 回扣开头，总结双重价值。`
+        },
+        translation: {
+          prompt: '中国有句老话：“一日为师，终身为父”。在中国人的观念里，老师不仅传授知识，更教给学生做人的道理。在古代，学生初次见老师时要举行隆重的仪式，足见老师地位之高。为弘扬尊师的优良传统，中国从1985年开始将每年的9月10日定为教师节。在这一天，学生以各种方式表达对老师的敬意。尊师是中华民族的传统美德，在当今社会得到了发扬光大。',
+          ref: `As an old Chinese saying goes, "A teacher for a day is a father for a lifetime." In Chinese culture, teachers not only pass on knowledge, but also teach students how to be a good person. In ancient times, students held a grand ceremony when meeting their teacher for the first time, which showed the high social status of teachers. To promote the fine tradition of respecting teachers, China has designated September 10 as Teachers' Day every year since 1985. On this day, students express their respect for teachers in various ways. Respecting teachers is a traditional virtue of the Chinese nation and has been carried forward in today's society.`,
+          analysis: `• “做人的道理”降维替换为 how to be a good person。\n• “在古代”注意使用一般过去时（held / showed）；“从1985年开始”搭配现在完成时（has designated... since 1985）。\n• “发扬光大”使用被动语态 has been carried forward。`
+        }
       },
       {
-        id: 'cet4-2026-06-2',
+        id: '2026-06-2',
         title: '2026年6月 四级第2套',
         pdfUrl: './pdfs/cet4-2026-06-2.pdf',
-        audioUrl: './audio/cet4-2026-06-2.mp3'
+        audioUrl: './audio/cet4-2026-06-2.mp3',
+        listeningHint: '第2套听力答案待补充，可在代码 PRESET_EXAMS 中填入 1-25 题字母即可自动判分。',
+        answers: {
+          // 听力 1-25 暂留空（可按需补充）
+          // 选词填空 26-35
+          26:"N",27:"I",28:"L",29:"G",30:"F",31:"D",32:"J",33:"M",34:"A",35:"C",
+          // 段落匹配 36-45
+          36:"F",37:"L",38:"A",39:"H",40:"O",41:"E",42:"K",43:"M",44:"C",45:"I",
+          // 仔细阅读 46-55
+          46:"B",47:"C",48:"D",49:"B",50:"A",51:"B",52:"D",53:"A",54:"C",55:"D"
+        },
+        explanations: {
+          26:"N) simply：isn't simply a matter of taste（不仅仅是口味问题）。",
+          27:"I) opposite：与预期相反的(opposite)研究结果。",
+          28:"L) reinforcement：咖啡因带来的积极强化作用(positive reinforcement)。",
+          29:"G) heightened：增强的/更高的(heightened)感知苦味的能力。",
+          30:"F) convince：警示机制促使/说服(convince)人们吐出有害物质。",
+          31:"D) consumption：人们对茶、咖啡和酒精的摄入/消费(consumption)。",
+          32:"J) perceive：动词，感知(perceive)不同食物的苦味。",
+          33:"M) separately：副词，分别(separately)感知这几种苦味。",
+          34:"A) addition：固定搭配 In addition（此外）。",
+          35:"C) avoid：to 后接动词原形，倾向于避开(avoid)咖啡。",
+          36:"F段：Dementia typically gets worse over time。",
+          37:"L段：not that everyone needs to run marathons... a healthy lifestyle pays off。",
+          38:"A段：encourage you to squeeze in a workout today... women highly fit in mid-life。",
+          39:"H段：gives us hope that dementia can be prevented or delayed through exercise。",
+          40:"O段：In the next three to five years... provide clearer recommendations。",
+          41:"E段：loss of thinking ability, memory, attention, logical reasoning...",
+          42:"K段：exercise maintains good blood flow to the brain。",
+          43:"M段：literature has not yet settled on an amount or type... aerobic exercise。",
+          44:"C段：it's long been known there's a correlation between exercise and decreased dementia risk。",
+          45:"I段：same activities that help prevent Alzheimer's... also prevent heart disease。",
+          46:"B：第1段，They think that any success is due to external circumstances or just luck and chance。",
+          47:"C：第2段，protect a person from acting impulsively（克制冲动行事）。",
+          48:"D：第4段，devalue (mark down) their objectively measured performance。",
+          49:"B：第5段，fear that this supposed intellectual deception will be exposed and pay the price。",
+          50:"A：第5段，show a higher vulnerability to depression。",
+          51:"B：第1段，has the potential to bring people together in peace and harmony。",
+          52:"D：第1段，This can create extraordinary (fantastic) results。",
+          53:"A：第2段，This scale can be found in music everywhere。",
+          54:"C：第4段，Music essentially serves to express or change emotions。",
+          55:"D：第4段，every other culture has used music in the very same way。"
+        },
+        writing: {
+          prompt: 'Suppose your university newspaper is inviting submissions from the students for its coming edition on future applications of robots on campus. Write an essay for submission. (120-180 words)',
+          ref: `With the rapid advancement of artificial intelligence, robots are expected to play an increasingly vital role on university campuses in the near future. From daily services to academic support, their applications will transform campus life.\n\nFirst and foremost, robots can greatly improve campus efficiency. Autonomous delivery bots can transport meals and packages safely to dormitories, while smart library assistants can sort books and help students locate reference materials within seconds. In addition, robots will serve as valuable learning companions. In science laboratories, robotic arms can handle hazardous experiments, and AI-powered tutoring robots can offer personalized feedback on language practice and coding assignments around the clock.\n\nIn conclusion, integrating robots into campus life will free students and staff from repetitive tasks and create a smarter, safer learning environment. Embracing these technologies wisely will certainly benefit the entire university community.`,
+          zh: `随着人工智能的快速发展，机器人有望在不久的将来在大学校园中发挥越来越重要的作用。从日常服务到学术支持，它们的应用将改变校园生活。首先，机器人能大幅提升校园效率（无人配送、智能图书馆助手）；其次，机器人将成为宝贵的学习伙伴（实验室危险操作、24小时个性化辅导）。总之，将机器人融入校园将解放重复劳动，打造更智能安全的学习环境。`,
+          analysis: `• 【第 1 段】科技背景引入 + 点明“日常服务与学术支持”两大方向。\n• 【第 2 段】分论点 1（校园服务效率）+ 分论点 2（实验室与学习辅导），词汇地道且字数约 152 词，精准落在 120–180 词区间。\n• 【第 3 段】总结呼吁，理性拥抱科技。`
+        },
+        translation: {
+          prompt: '餐桌礼仪(dining etiquette)是中华传统文化的重要组成部分，蕴含着热情有礼的待客之道。为了招待客人，主人会根据客人的口味和喜好准备丰富精致的菜肴。就餐座位的安排非常讲究，主人坐在正对大门的位置，在主人身边就座的是最重要的客人。进餐时，主人会不时地为客人添酒加菜。这种独特的餐桌礼仪已延续了数千年，对促进和谐的人际交往起到了重要的作用。',
+          ref: `Dining etiquette is an important part of traditional Chinese culture, reflecting the warm and polite way of treating guests. To entertain guests, the host prepares abundant and exquisite dishes according to their tastes and preferences. Seating arrangements at the dining table are very particular: the host sits facing the main entrance, while the most important guests are seated next to the host. During the meal, the host refills the guests' glasses and serves them food from time to time. This unique dining etiquette has lasted for thousands of years and plays a vital role in promoting harmonious interpersonal communication.`,
+          analysis: `• “蕴含着”可用分词短语 reflecting... 衔接；“非常讲究”降维译为 very particular。\n• “添酒加菜”意译为 refills the guests' glasses and serves them food；“已延续数千年”用现在完成时 has lasted for thousands of years。`
+        }
       }
     ];
 
-    // 初始化 PDF.js Worker
+    // 内置四级高频词库（离线/瞬时查词，覆盖 2026-06 真题核心词）
+    const LOCAL_DICT = {
+      organic: { p: "/ɔːˈɡænɪk/", zh: "adj. 有机的；器官的", en: "Produced without artificial chemicals." },
+      dilemma: { p: "/dɪˈlemə/", zh: "n. 进退两难的困境", en: "A difficult choice between two options." },
+      stretch: { p: "/stretʃ/", zh: "v. 伸展；勉强维持（预算）", en: "To extend or make something last." },
+      conventional: { p: "/kənˈvenʃənl/", zh: "adj. 传统的；常规的", en: "Based on traditional methods." },
+      conventionally: { p: "/kənˈvenʃənəli/", zh: "adv. 传统地；常规地", en: "In a traditional or ordinary way." },
+      definitive: { p: "/dɪˈfɪnətɪv/", zh: "adj. 决定性的；明确的", en: "Conclusive and final." },
+      nutritious: { p: "/njuˈtrɪʃəs/", zh: "adj. 有营养的", en: "Efficient as food; nourishing." },
+      nutrition: { p: "/njuˈtrɪʃn/", zh: "n. 营养；营养学", en: "The process of obtaining food for health." },
+      pesticide: { p: "/ˈpestɪsaɪd/", zh: "n. 杀虫剂；农药", en: "A substance used for destroying pests." },
+      pesticides: { p: "/ˈpestɪsaɪdz/", zh: "n. 杀虫剂（复数）", en: "Substances used to kill pests." },
+      perspective: { p: "/pəˈspektɪv/", zh: "n. 视角；观点", en: "A particular way of viewing things." },
+      contamination: { p: "/kənˌtæmɪˈneɪʃn/", zh: "n. 污染；玷污", en: "The action of making something impure." },
+      controversial: { p: "/ˌkɒntrəˈvɜːʃl/", zh: "adj. 有争议的", en: "Giving rise to public disagreement." },
+      shrinking: { p: "/ˈʃrɪŋkɪŋ/", zh: "adj. 缩小的；萎缩的", en: "Becoming smaller in size or amount." },
+      efficiency: { p: "/ɪˈfɪʃnsi/", zh: "n. 效率；效能", en: "Achieving maximum productivity with minimum wasted effort." },
+      advocate: { p: "/ˈædvəkeɪt/", zh: "n. 提倡者 v. 拥护", en: "A person who publicly supports a policy." },
+      advocates: { p: "/ˈædvəkeɪts/", zh: "n. 提倡者（复数）", en: "Supporters of a cause or policy." },
+      altruistic: { p: "/ˌæltruˈɪstɪk/", zh: "adj. 利他的；无私的", en: "Showing selfless concern for others." },
+      cooperative: { p: "/kəʊˈɒpərətɪv/", zh: "adj. 合作的；协作的", en: "Involving mutual assistance in working toward a common goal." },
+      generous: { p: "/ˈdʒenərəs/", zh: "adj. 慷慨的；大方的", en: "Showing readiness to give more than necessary." },
+      selfish: { p: "/ˈselfɪʃ/", zh: "adj. 自私的", en: "Concerned chiefly with one's own profit." },
+      identical: { p: "/aɪˈdentɪkl/", zh: "adj. 完全相同的", en: "Similar in every detail; exactly alike." },
+      overwhelming: { p: "/ˌəʊvəˈwelming/", zh: "adj. 压倒性的；巨大的", en: "Very great in amount or intensity." },
+      evolutionary: { p: "/ˌiːvəˈluːʃənri/", zh: "adj. 进化的；演变的", en: "Relating to the gradual development of something." },
+      footprint: { p: "/ˈfʊtprɪnt/", zh: "n. 足迹；（环境）影响", en: "The impact of human activities on the environment." },
+      deserves: { p: "/dɪˈzɜːvz/", zh: "v. 值得；应得", en: "To be worthy of something." },
+      grocery: { p: "/ˈɡrəʊsəri/", zh: "n. 杂货店；食品杂货", en: "Items of food sold in a supermarket." },
+      agriculture: { p: "/ˈæɡrɪkʌltʃə/", zh: "n. 农业；农学", en: "The science or practice of farming." },
+      yields: { p: "/jiːldz/", zh: "n. 产量 v. 产出", en: "The amount of agricultural product produced." },
+      significantly: { p: "/sɪɡˈnɪfɪkəntli/", zh: "adv. 显著地；大幅地", en: "In a sufficiently great or important way." },
+      groundwater: { p: "/ˈɡraʊndwɔːtə/", zh: "n. 地下水", en: "Water held underground in the soil." },
+      populations: { p: "/ˌpɒpjuˈleɪʃnz/", zh: "n. 种群；人口", en: "All the inhabitants of a particular area." },
+      consideration: { p: "/kənˌsɪdəˈreɪʃn/", zh: "n. 考虑；斟酌", en: "Careful thought over a period of time." },
+      tradeoffs: { p: "/ˈtreɪdɒfs/", zh: "n. 权衡；折中", en: "A balance achieved between two desirable but incompatible features." }
+    };
+
     if (typeof pdfjsLib !== 'undefined') {
       pdfjsLib.GlobalWorkerOptions.workerSrc = './cet-assets/pdf-worker.js';
     }
 
-    // ==================== 全局状态 ====================
+    // ==================== 2. 全局状态与持久化 ====================
+    const STORAGE_KEY = 'cet4_pro_workspace_v3';
     const state = {
-      docKey: 'demo',          // 当前文档唯一标识，用于 localStorage 持久化
+      examId: '2026-06-1',
       pdfDoc: null,
       isDemoMode: true,
       currentPage: 1,
       totalPages: 1,
-      scale: 1.15,
+      scale: 1.05,
       renderTask: null,
 
-      // 标注工具
+      // 交互模式: 'lookup' | 'annotate'
+      mode: 'lookup',
       tool: 'pen',
       color: '#ef4444',
       lineWidth: 3,
 
-      // 按页存储标注: { [pageNum]: Array }
-      annotations: {},
+      // 持久化数据结构
+      data: {
+        exams: {},     // { [examId]: { answers, graded, writing, translation, annotations } }
+        vocab: [],     // [{ word, phonetic, zh, en, examId, addedAt }]
+        history: [],   // [{ id, examId, title, correct, total, accuracy, time }]
+        gist: { token: '', gistId: '' }
+      },
+
+      // 界面状态
+      activeRTab: 'sheet',
+      activeSecTab: 'reading',
+      activeWTab: 'writing',
       undoStack: {},
       redoStack: {},
-
-      // 答题卡与笔记
-      answers: {},
-      activeTab: 'reading',
-
-      // 交互状态
       isDrawing: false,
       currentAnno: null,
-      draggingTextId: null,
-      dragOffset: { x: 0, y: 0 },
       pendingTextPos: null,
-      editingTextId: null,
-
-      // 音频 A-B 复读状态
-      abState: 0, // 0: 无, 1: 已设A点, 2: 已设A-B循环
+      abState: 0,
       abPointA: null,
       abPointB: null,
-      demoAudioUrl: null
+      demoAudioUrl: null,
+      currentDictEntry: null,
+      confirmCallback: null
     };
 
-    // DOM 引用
     const dom = {
       presetExamSelect: document.getElementById('presetExamSelect'),
       pdfFileInput: document.getElementById('pdfFileInput'),
       audioFileInput: document.getElementById('audioFileInput'),
       canvasViewport: document.getElementById('canvasViewport'),
-      dropOverlay: document.getElementById('dropOverlay'),
+      pageContainer: document.getElementById('pageContainer'),
       pdfCanvas: document.getElementById('pdfCanvas'),
+      demoPageLayer: document.getElementById('demoPageLayer'),
+      textLayer: document.getElementById('textLayer'),
       annoCanvas: document.getElementById('annoCanvas'),
+      annotateToolbar: document.getElementById('annotateToolbar'),
       pageInput: document.getElementById('pageInput'),
       totalPages: document.getElementById('totalPages'),
       zoomDisplay: document.getElementById('zoomDisplay'),
@@ -474,19 +736,11 @@
       fileNameBadge: document.getElementById('fileNameBadge'),
       leftSidebar: document.getElementById('leftSidebar'),
       rightSidebar: document.getElementById('rightSidebar'),
-      lineWidthSlider: document.getElementById('lineWidthSlider'),
-      lineWidthVal: document.getElementById('lineWidthVal'),
-      customColor: document.getElementById('customColor'),
-      btnUndo: document.getElementById('btnUndo'),
-      btnRedo: document.getElementById('btnRedo'),
-      saveStatusPill: document.getElementById('saveStatusPill'),
-      missingFileBanner: document.getElementById('missingFileBanner'),
-      missingFileText: document.getElementById('missingFileText'),
-      notesArea: document.getElementById('notesArea'),
-      answerSheetContainer: document.getElementById('answerSheetContainer'),
-      // 音频元素
+      fallbackBanner: document.getElementById('fallbackBanner'),
+      fallbackBannerText: document.getElementById('fallbackBannerText'),
+      dropOverlay: document.getElementById('dropOverlay'),
+      // 音频
       audioEl: document.getElementById('audioEl'),
-      btnAudioPlay: document.getElementById('btnAudioPlay'),
       iconPlay: document.getElementById('iconPlay'),
       iconPause: document.getElementById('iconPause'),
       audioTrackName: document.getElementById('audioTrackName'),
@@ -496,22 +750,76 @@
       audioSpeed: document.getElementById('audioSpeed'),
       btnABLoop: document.getElementById('btnABLoop'),
       abBadge: document.getElementById('abBadge'),
-      audioVol: document.getElementById('audioVol'),
-      iconVolOn: document.getElementById('iconVolOn'),
-      iconVolOff: document.getElementById('iconVolOff'),
-      // 弹窗
-      textModal: document.getElementById('textModal'),
-      textModalTitle: document.getElementById('textModalTitle'),
-      textModalInput: document.getElementById('textModalInput'),
-      btnTextDelete: document.getElementById('btnTextDelete'),
-      confirmModal: document.getElementById('confirmModal'),
-      backupModal: document.getElementById('backupModal')
+      // 查词弹窗
+      dictPopup: document.getElementById('dictPopup'),
+      dictWord: document.getElementById('dictWord'),
+      dictPhonetic: document.getElementById('dictPhonetic'),
+      dictZh: document.getElementById('dictZh'),
+      dictEn: document.getElementById('dictEn'),
+      btnAddVocab: document.getElementById('btnAddVocab'),
+      // 右侧面板
+      answerSheetContainer: document.getElementById('answerSheetContainer'),
+      gradeSummaryCard: document.getElementById('gradeSummaryCard'),
+      gradeAccuracyBadge: document.getElementById('gradeAccuracyBadge'),
+      gradeBreakdownText: document.getElementById('gradeBreakdownText'),
+      explanationCard: document.getElementById('explanationCard'),
+      expTitle: document.getElementById('expTitle'),
+      expBody: document.getElementById('expBody'),
+      writePromptTitle: document.getElementById('writePromptTitle'),
+      writePromptText: document.getElementById('writePromptText'),
+      writeTextarea: document.getElementById('writeTextarea'),
+      wordCountBadge: document.getElementById('wordCountBadge'),
+      refContentBox: document.getElementById('refContentBox'),
+      refChevron: document.getElementById('refChevron'),
+      vocabCountBadge: document.getElementById('vocabCountBadge'),
+      vocabListContainer: document.getElementById('vocabListContainer'),
+      vocabSearchInput: document.getElementById('vocabSearchInput'),
+      historyList: document.getElementById('historyList'),
+      historyCount: document.getElementById('historyCount'),
+      gistTokenInput: document.getElementById('gistTokenInput'),
+      gistIdInput: document.getElementById('gistIdInput'),
+      gistStatusText: document.getElementById('gistStatusText')
     };
 
     const pdfCtx = dom.pdfCanvas.getContext('2d');
     const annoCtx = dom.annoCanvas.getContext('2d');
 
-    // ==================== 1. 工具函数与 Toast ====================
+    function getExamObj(id = state.examId) {
+      return PRESET_EXAMS.find(e => e.id === id) || PRESET_EXAMS[0];
+    }
+
+    function getExamData(id = state.examId) {
+      if (!state.data.exams[id]) {
+        state.data.exams[id] = { answers: {}, graded: false, writing: '', translation: '', annotations: {} };
+      }
+      return state.data.exams[id];
+    }
+
+    function loadAllFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.data.exams = parsed.exams || {};
+          state.data.vocab = parsed.vocab || [];
+          state.data.history = parsed.history || [];
+          state.data.gist = parsed.gist || { token: '', gistId: '' };
+        }
+      } catch (e) { console.warn('读取本地存储失败', e); }
+      dom.gistTokenInput.value = state.data.gist.token || '';
+      dom.gistIdInput.value = state.data.gist.gistId || '';
+    }
+
+    let saveTimer = null;
+    function saveAllToStorage() {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+        } catch (e) { console.warn('保存失败', e); }
+      }, 200);
+    }
+
     function showToast(msg, type = 'info') {
       const el = document.createElement('div');
       const bg = type === 'error' ? 'bg-red-600' : type === 'success' ? 'bg-emerald-600' : 'bg-slate-800';
@@ -522,391 +830,186 @@
       setTimeout(() => {
         el.classList.add('opacity-0', 'translate-y-2');
         setTimeout(() => el.remove(), 300);
-      }, 2400);
+      }, 2500);
     }
 
-    function showMissingBanner(msg) {
-      dom.missingFileText.textContent = msg;
-      dom.missingFileBanner.classList.remove('hidden');
-    }
-
-    function hideMissingBanner() {
-      dom.missingFileBanner.classList.add('hidden');
+    function openConfirm(title, desc, cb) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmDesc').textContent = desc;
+      state.confirmCallback = cb;
+      document.getElementById('confirmModal').classList.remove('hidden');
     }
 
     function formatTime(sec) {
       if (!isFinite(sec) || sec < 0) return '00:00';
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
-    // ==================== 2. localStorage 按卷自动保存 ====================
-    function getStorageKey(key = state.docKey) {
-      return `cet4_workspace_v2_${key}`;
-    }
-
-    let saveTimer = null;
-    function scheduleAutoSave() {
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        try {
-          const payload = {
-            annotations: state.annotations,
-            answers: state.answers,
-            notes: dom.notesArea.value,
-            updatedAt: Date.now()
-          };
-          localStorage.setItem(getStorageKey(), JSON.stringify(payload));
-          dom.saveStatusPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 已自动保存`;
-        } catch (err) {
-          console.warn('本地保存失败:', err);
-        }
-      }, 250);
-    }
-
-    function loadWorkspaceData(docKey) {
-      state.docKey = docKey;
-      state.annotations = {};
-      state.undoStack = {};
-      state.redoStack = {};
-      state.answers = {};
-      dom.notesArea.value = '';
-
-      try {
-        const raw = localStorage.getItem(getStorageKey(docKey));
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          state.annotations = parsed.annotations || {};
-          state.answers = parsed.answers || {};
-          dom.notesArea.value = parsed.notes || '';
-        }
-      } catch (err) {
-        console.warn('读取本地存档失败:', err);
-      }
-      renderAnswerSheet();
-      updateHistoryButtons();
-    }
-
-    function getPageAnnotations(page = state.currentPage) {
-      if (!state.annotations[page]) state.annotations[page] = [];
-      return state.annotations[page];
-    }
-
-    function pushUndoSnapshot() {
-      const p = state.currentPage;
-      if (!state.undoStack[p]) state.undoStack[p] = [];
-      state.undoStack[p].push(JSON.parse(JSON.stringify(getPageAnnotations(p))));
-      if (state.undoStack[p].length > 40) state.undoStack[p].shift();
-      state.redoStack[p] = [];
-      updateHistoryButtons();
-    }
-
-    function updateHistoryButtons() {
-      const p = state.currentPage;
-      dom.btnUndo.disabled = !(state.undoStack[p] && state.undoStack[p].length > 0);
-      dom.btnRedo.disabled = !(state.redoStack[p] && state.redoStack[p].length > 0);
-    }
-
-    // ==================== 3. 合成内置演示 WAV 音频（无需外部文件） ====================
+    // ==================== 3. 合成演示音频（MP3缺失时兜底） ====================
     function createDemoWavUrl() {
       if (state.demoAudioUrl) return state.demoAudioUrl;
-      const sampleRate = 22050;
-      const duration = 12; // 12秒柔和提示音节拍，方便测试播放/倍速/A-B复读
-      const numSamples = sampleRate * duration;
-      const buffer = new ArrayBuffer(44 + numSamples * 2);
-      const view = new DataView(buffer);
-
-      const writeStr = (offset, str) => {
-        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-      };
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + numSamples * 2, true);
-      writeStr(8, 'WAVE');
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeStr(36, 'data');
-      view.setUint32(40, numSamples * 2, true);
-
-      const freqs = [440, 523.25, 659.25, 587.33]; // A4, C5, E5, D5
-      for (let i = 0; i < numSamples; i++) {
-        const t = i / sampleRate;
-        const beat = Math.floor(t / 1.5);
-        const localT = t % 1.5;
-        const freq = freqs[beat % freqs.length];
-        const env = localT < 0.35 ? Math.sin((localT / 0.35) * Math.PI) : 0;
-        const sample = Math.sin(2 * Math.PI * freq * t) * env * 0.22;
-        view.setInt16(44 + i * 2, sample * 32767, true);
+      const sr = 22050, dur = 12, n = sr * dur;
+      const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+      const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      ws(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      ws(36, 'data'); v.setUint32(40, n * 2, true);
+      const freqs = [440, 523.25, 659.25, 587.33];
+      for (let i = 0; i < n; i++) {
+        const t = i / sr, localT = t % 1.5, f = freqs[Math.floor(t / 1.5) % 4];
+        const env = localT < 0.3 ? Math.sin((localT / 0.3) * Math.PI) : 0;
+        v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * f * t) * env * 0.2 * 32767, true);
       }
-
-      const blob = new Blob([buffer], { type: 'audio/wav' });
-      state.demoAudioUrl = URL.createObjectURL(blob);
+      state.demoAudioUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
       return state.demoAudioUrl;
     }
 
-    // ==================== 4. 预设真题与本地文件加载 ====================
-    function initPresetDropdown() {
-      dom.presetExamSelect.innerHTML = PRESET_EXAMS.map(
-        exam => `<option value="${exam.id}">${exam.title}</option>`
-      ).join('');
-    }
-
-    async function loadPresetExam(examId) {
-      const exam = PRESET_EXAMS.find(e => e.id === examId) || PRESET_EXAMS[0];
-      hideMissingBanner();
+    // ==================== 4. 试卷加载与可交互体验页 ====================
+    async function switchExam(examId) {
+      state.examId = examId;
+      const exam = getExamObj(examId);
+      dom.presetExamSelect.value = examId;
+      dom.explanationCard.classList.add('hidden');
+      dom.fallbackBanner.classList.add('hidden');
       resetABLoop();
 
-      if (exam.id === 'demo') {
-        loadWorkspaceData('demo');
-        loadDemoPage();
-        loadAudioSource(createDemoWavUrl(), '内置演示提示音 (12秒)');
-        return;
-      }
+      // 同步右侧面板
+      renderAnswerSheet();
+      renderGradeSummary();
+      renderWritePanel();
+      renderVocabList();
 
-      loadWorkspaceData(exam.id);
-      dom.fileNameBadge.textContent = exam.title;
-      dom.fileNameBadge.title = exam.title;
+      // 加载音频（失败则回退到12秒测试音频）
+      loadAudioSource(exam.audioUrl, `${exam.title} 听力.mp3`, true);
 
-      // 尝试加载预设音频
-      if (exam.audioUrl) {
-        loadAudioSource(exam.audioUrl, `${exam.title} 听力.mp3`, true);
-      }
-
-      // 尝试加载预设 PDF
-      if (exam.pdfUrl) {
-        try {
-          const resp = await fetch(exam.pdfUrl);
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const arrayBuffer = await resp.arrayBuffer();
-          await openPdfFromArrayBuffer(arrayBuffer, exam.title);
-        } catch (err) {
-          console.warn('预设 PDF 加载失败:', err);
-          loadDemoPage(false);
-          showMissingBanner(`未找到预设 PDF (${exam.pdfUrl})：请将真题上传至 GitHub 仓库的 pdfs/ 与 audio/ 文件夹，或直接拖入本地文件。`);
-          showToast('预设 PDF 尚未上传，已保持演示视图', 'error');
-        }
+      // 加载 PDF（失败则回退到可交互体验页）
+      try {
+        const resp = await fetch(exam.pdfUrl);
+        if (!resp.ok) throw new Error('404');
+        const buf = await resp.arrayBuffer();
+        await openPdfBuffer(buf, exam.title);
+      } catch (e) {
+        loadInteractiveDemoPage(exam);
       }
     }
 
-    async function openPdfFromArrayBuffer(arrayBuffer, displayName) {
-      if (typeof pdfjsLib === 'undefined') {
-        showToast('PDF.js 加载失败，请检查网络', 'error');
-        return;
-      }
+    async function openPdfBuffer(arrayBuffer, title) {
       const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
       state.pdfDoc = await loadingTask.promise;
       state.isDemoMode = false;
       state.totalPages = state.pdfDoc.numPages;
       state.currentPage = 1;
-
-      dom.fileNameBadge.textContent = displayName;
-      dom.fileNameBadge.title = displayName;
+      dom.fileNameBadge.textContent = title;
       dom.totalPages.textContent = state.totalPages;
       dom.pageInput.max = state.totalPages;
-
+      dom.demoPageLayer.classList.add('hidden');
+      dom.pdfCanvas.classList.remove('hidden');
+      dom.textLayer.classList.remove('hidden');
       await fitWidth();
       renderThumbnails();
-      showToast(`已加载：${displayName}（共 ${state.totalPages} 页）`, 'success');
+      showToast(`已加载真题：${title}`, 'success');
     }
 
-    async function handleLocalPdf(file) {
-      if (!file || !file.name.toLowerCase().endsWith('.pdf')) {
-        showToast('请选择有效的 .pdf 文件', 'error');
-        return;
-      }
-      hideMissingBanner();
-      try {
-        showToast('正在解析本地 PDF...');
-        loadWorkspaceData(`local_${file.name}`);
-        const buf = await file.arrayBuffer();
-        await openPdfFromArrayBuffer(buf, file.name);
-      } catch (err) {
-        console.error(err);
-        showToast('PDF 解析失败，文件可能已损坏或加密', 'error');
-      }
-    }
-
-    function handleLocalAudio(file) {
-      if (!file) return;
-      const url = URL.createObjectURL(file);
-      resetABLoop();
-      loadAudioSource(url, file.name, false);
-      showToast(`已加载音频：${file.name}`, 'success');
-    }
-
-    function loadAudioSource(url, label, isPreset = false) {
-      dom.audioEl.pause();
-      dom.audioEl.src = url;
-      dom.audioEl.load();
-      dom.audioTrackName.textContent = label;
-      dom.audioTrackName.title = label;
-      dom.audioCurTime.textContent = '00:00';
-      dom.audioDurTime.textContent = '00:00';
-      dom.audioSeek.value = 0;
-      updatePlayIcon(false);
-
-      dom.audioEl.onerror = () => {
-        if (isPreset) {
-          dom.audioTrackName.textContent = '音频未上传 (请放入 audio/)';
-          showMissingBanner(`未找到预设音频 (${url})：请将 MP3 上传至仓库 audio/ 文件夹，或点击上方“本地音频”加载。`);
-        }
-      };
-    }
-
-    // ==================== 5. 演示页与 PDF 高清渲染 ====================
-    function loadDemoPage(updateBadge = true) {
+    function loadInteractiveDemoPage(exam) {
       state.pdfDoc = null;
       state.isDemoMode = true;
       state.totalPages = 1;
       state.currentPage = 1;
-      if (updateBadge) dom.fileNameBadge.textContent = '演示示例页';
+      dom.fileNameBadge.textContent = '可交互体验页';
       dom.totalPages.textContent = '1';
       dom.pageInput.value = '1';
+      dom.fallbackBannerText.textContent = `未检测到托管 PDF (${exam.pdfUrl})，已自动加载可交互体验页（支持点击任意英文单词查词/自动标记，或将本地 PDF 直接拖入页面）。`;
+      dom.fallbackBanner.classList.remove('hidden');
 
-      fitWidth();
-      dom.thumbnailList.innerHTML = `
-        <div class="p-1.5 rounded-xl border-2 border-indigo-500 bg-indigo-50/40 cursor-pointer text-center">
-          <div class="aspect-[1/1.414] bg-white rounded border border-slate-200 flex items-center justify-center text-[10px] text-slate-400 mb-1">CET-4 示例</div>
-          <span class="text-[11px] font-medium text-indigo-700">第 1 页</span>
-        </div>`;
-    }
-
-    function drawDemoCet4Page(width, height, dpr) {
-      dom.pdfCanvas.width = Math.floor(width * dpr);
-      dom.pdfCanvas.height = Math.floor(height * dpr);
-      dom.pdfCanvas.style.width = `${width}px`;
-      dom.pdfCanvas.style.height = `${height}px`;
-
-      pdfCtx.save();
-      pdfCtx.scale(dpr, dpr);
-      pdfCtx.fillStyle = '#ffffff';
-      pdfCtx.fillRect(0, 0, width, height);
-
-      const pad = width * 0.08;
-      const contentW = width - pad * 2;
-      const s = width / 794;
-
-      pdfCtx.fillStyle = '#64748b';
-      pdfCtx.font = `600 ${11 * s}px Inter, sans-serif`;
-      pdfCtx.fillText('College English Test Band 4 (CET-4) — Reading Comprehension Demo', pad, 38 * s);
-      pdfCtx.strokeStyle = '#cbd5e1';
-      pdfCtx.lineWidth = 1;
-      pdfCtx.beginPath();
-      pdfCtx.moveTo(pad, 48 * s);
-      pdfCtx.lineTo(width - pad, 48 * s);
-      pdfCtx.stroke();
-
-      pdfCtx.fillStyle = '#0f172a';
-      pdfCtx.font = `700 ${16 * s}px Inter, sans-serif`;
-      pdfCtx.fillText('Section C — Passage One (Questions 46 to 50)', pad, 80 * s);
-
-      let y = 112 * s;
-      const lineH = 22 * s;
-      pdfCtx.font = `400 ${13 * s}px Georgia, serif`;
-      pdfCtx.fillStyle = '#1e293b';
+      dom.pdfCanvas.classList.add('hidden');
+      dom.textLayer.classList.add('hidden');
+      dom.demoPageLayer.classList.remove('hidden');
 
       const paragraphs = [
         'Is organic food worth the higher price? It is the classic grocery store dilemma. On the one hand, your family dinner table deserves only the best. On the other hand, your wallet can only stretch so far.',
-        'Whether or not to buy organic is a personal decision, said Mike von Massow, professor of Food Agriculture. Science will not give a clear-cut answer to the question of whether organic food is "better". There are often trade-offs and answers become less definitive depending on the product under consideration.',
+        'Whether or not to buy organic is a personal decision, said Mike von Massow, professor of Food Agriculture. Science will not give a clear-cut answer to the question of whether organic food is "better". There are often tradeoffs and answers become less definitive depending on the product under consideration.',
         'One thing is definitive: Organic and conventionally grown food are equally nutritious. From a nutrition point of view, there is no difference between organic and traditionally grown products. There is also no big difference between organic and non-organic products from a food-safety perspective.',
-        'On the whole, organic agriculture may have a smaller environmental footprint. That is mostly because the risk of groundwater contamination from organic farming is lower. Organic farmers never use neonics, the controversial pesticides that have been linked to shrinking bee populations worldwide.'
+        'On the whole, organic agriculture may have a smaller environmental footprint. That is mostly because the risk of groundwater contamination from organic farming is lower. Organic farmers never use neonics, the controversial pesticides that have been linked to shrinking bee populations worldwide.',
+        'On the other hand, advocates of organic farming argue yields and efficiency could be significantly improved if the food industry devoted as much research and money to organic farming as it does conventional agriculture.'
       ];
 
-      function drawWrapped(text, indent = 24 * s) {
-        const words = text.split(' ');
-        let line = '';
-        let first = true;
-        for (const w of words) {
-          const test = line + w + ' ';
-          const maxW = first ? contentW - indent : contentW;
-          if (pdfCtx.measureText(test).width > maxW && line !== '') {
-            pdfCtx.fillText(line.trim(), first ? pad + indent : pad, y);
-            line = w + ' ';
-            y += lineH;
-            first = false;
-          } else {
-            line = test;
-          }
-        }
-        if (line) {
-          pdfCtx.fillText(line.trim(), first ? pad + indent : pad, y);
-          y += lineH * 1.35;
-        }
-      }
-      paragraphs.forEach(p => drawWrapped(p));
+      const wrapWords = (text) => text.replace(/[A-Za-z]+/g, w => `<span class="demo-word" data-word="${w.toLowerCase()}">${w}</span>`);
 
-      y += 10 * s;
-      pdfCtx.strokeStyle = '#e2e8f0';
-      pdfCtx.beginPath();
-      pdfCtx.moveTo(pad, y - 10 * s);
-      pdfCtx.lineTo(width - pad, y - 10 * s);
-      pdfCtx.stroke();
+      dom.demoPageLayer.innerHTML = `
+        <div class="border-b border-slate-200 pb-3 mb-5 flex items-center justify-between text-xs text-slate-500">
+          <span class="font-semibold text-indigo-700">CET-4 2026年6月第1套 · 可交互体验页</span>
+          <span>点击任意单词即可一键查词 & 自动标记</span>
+        </div>
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Section C — Passage One (Questions 46 to 50)</h2>
+        <div class="space-y-3.5 text-[15px] leading-7 text-slate-800 font-serif">
+          ${paragraphs.map(p => `<p class="indent-6">${wrapWords(p)}</p>`).join('')}
+        </div>
+        <div class="mt-6 pt-5 border-t border-slate-200 space-y-4 text-sm">
+          <div>
+            <p class="font-semibold text-slate-900 mb-1.5">46. ${wrapWords('What is the classic grocery store dilemma?')}</p>
+            <div class="pl-4 space-y-1 text-slate-700">
+              <p>A) ${wrapWords('Whether or not one should eat organic food.')}</p>
+              <p>B) ${wrapWords('Whether or not one can stretch their wallet far.')}</p>
+              <p>C) ${wrapWords('Organic food costs more but it certainly tastes better.')}</p>
+              <p>D) ${wrapWords('One wants the best food but their budget is limited.')}</p>
+            </div>
+          </div>
+          <div>
+            <p class="font-semibold text-slate-900 mb-1.5">47. ${wrapWords('What do we learn about organic food from science?')}</p>
+            <div class="pl-4 space-y-1 text-slate-700">
+              <p>A) ${wrapWords('Whether it is any better remains uncertain.')}</p>
+              <p>B) ${wrapWords('Whether it is healthier is under consideration.')}</p>
+              <p>C) ${wrapWords('Whether it is more nutritious than conventional food is arguable.')}</p>
+              <p>D) ${wrapWords('Whether it is going to replace conventional food is still unclear.')}</p>
+            </div>
+          </div>
+        </div>
+      `;
 
-      const qs = [
-        {
-          q: '46. What is the classic grocery store dilemma?',
-          opts: [
-            'A) Whether or not one should eat organic food.',
-            'B) Whether or not one can stretch their wallet far.',
-            'C) Organic food costs more but it certainly tastes better.',
-            'D) One wants the best food but their budget is limited.'
-          ]
-        },
-        {
-          q: '47. What do we learn about organic food from science?',
-          opts: [
-            'A) Whether it is any better remains uncertain.',
-            'B) Whether it is healthier is under consideration.',
-            'C) Whether it is more nutritious than conventional food is arguable.',
-            'D) Whether it is going to replace conventional food is still unclear.'
-          ]
-        }
-      ];
+      dom.thumbnailList.innerHTML = `
+        <div class="p-1.5 rounded-xl border-2 border-indigo-500 bg-indigo-50/40 text-center">
+          <div class="aspect-[1/1.414] bg-white rounded border border-slate-200 flex items-center justify-center text-[10px] text-slate-500 mb-1">体验页</div>
+          <span class="text-[11px] font-medium text-indigo-700">第 1 页</span>
+        </div>`;
 
-      qs.forEach(item => {
-        y += 14 * s;
-        pdfCtx.font = `600 ${13 * s}px Inter, sans-serif`;
-        pdfCtx.fillStyle = '#0f172a';
-        pdfCtx.fillText(item.q, pad, y);
-        y += 22 * s;
-        pdfCtx.font = `400 ${12.5 * s}px Inter, sans-serif`;
-        pdfCtx.fillStyle = '#334155';
-        item.opts.forEach(opt => {
-          pdfCtx.fillText(opt, pad + 16 * s, y);
-          y += 20 * s;
-        });
-      });
-
-      pdfCtx.restore();
+      renderDemoLayout();
+      applyVocabHighlights();
     }
 
+    function renderDemoLayout() {
+      const w = Math.round(760 * state.scale);
+      dom.demoPageLayer.style.width = `${w}px`;
+      dom.zoomDisplay.textContent = `${Math.round(state.scale * 100)}%`;
+      requestAnimationFrame(() => {
+        const rect = dom.demoPageLayer.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        dom.annoCanvas.width = Math.floor(rect.width * dpr);
+        dom.annoCanvas.height = Math.floor(rect.height * dpr);
+        dom.annoCanvas.style.width = `${rect.width}px`;
+        dom.annoCanvas.style.height = `${rect.height}px`;
+        redrawAnnotations();
+      });
+    }
+
+    // ==================== 5. PDF 高清渲染 + TextLayer ====================
     async function renderPage(pageNum) {
       state.currentPage = Math.max(1, Math.min(pageNum, state.totalPages));
       dom.pageInput.value = state.currentPage;
       dom.zoomDisplay.textContent = `${Math.round(state.scale * 100)}%`;
-      const dpr = window.devicePixelRatio || 1;
 
       if (state.isDemoMode) {
-        const w = 794 * state.scale;
-        const h = 1123 * state.scale;
-        drawDemoCet4Page(w, h, dpr);
-        syncAnnoCanvasSize(w, h, dpr);
-        redrawAnnotations();
-        updateHistoryButtons();
+        renderDemoLayout();
         return;
       }
-
       if (!state.pdfDoc) return;
+
       try {
         if (state.renderTask) state.renderTask.cancel();
         const page = await state.pdfDoc.getPage(state.currentPage);
         const vp = page.getViewport({ scale: state.scale });
+        const dpr = window.devicePixelRatio || 1;
 
         dom.pdfCanvas.width = Math.floor(vp.width * dpr);
         dom.pdfCanvas.height = Math.floor(vp.height * dpr);
@@ -921,32 +1024,45 @@
         await state.renderTask.promise;
         state.renderTask = null;
 
-        syncAnnoCanvasSize(vp.width, vp.height, dpr);
+        // 渲染 PDF.js 透明文本层
+        dom.textLayer.innerHTML = '';
+        dom.textLayer.style.width = `${vp.width}px`;
+        dom.textLayer.style.height = `${vp.height}px`;
+        dom.textLayer.style.setProperty('--scale-factor', state.scale);
+        const textContent = await page.getTextContent();
+        await pdfjsLib.renderTextLayer({
+          textContentSource: textContent,
+          container: dom.textLayer,
+          viewport: vp,
+          textDivs: []
+        }).promise;
+
+        // 同步标注画布
+        dom.annoCanvas.width = Math.floor(vp.width * dpr);
+        dom.annoCanvas.height = Math.floor(vp.height * dpr);
+        dom.annoCanvas.style.width = `${vp.width}px`;
+        dom.annoCanvas.style.height = `${vp.height}px`;
+
         redrawAnnotations();
+        applyVocabHighlights();
         updateHistoryButtons();
-        highlightActiveThumbnail();
+        highlightActiveThumb();
       } catch (err) {
         if (err.name !== 'RenderingCancelledException') console.error(err);
       }
     }
 
-    function syncAnnoCanvasSize(cssW, cssH, dpr) {
-      dom.annoCanvas.width = Math.floor(cssW * dpr);
-      dom.annoCanvas.height = Math.floor(cssH * dpr);
-      dom.annoCanvas.style.width = `${cssW}px`;
-      dom.annoCanvas.style.height = `${cssH}px`;
-    }
-
     async function fitWidth() {
       const availW = Math.max(320, dom.canvasViewport.clientWidth - 48);
       if (state.isDemoMode) {
-        state.scale = Math.max(0.45, Math.min(2.2, availW / 794));
+        state.scale = Math.max(0.5, Math.min(1.5, availW / 760));
+        renderDemoLayout();
       } else if (state.pdfDoc) {
         const page = await state.pdfDoc.getPage(state.currentPage);
         const base = page.getViewport({ scale: 1 });
-        state.scale = Math.max(0.4, Math.min(2.8, availW / base.width));
+        state.scale = Math.max(0.45, Math.min(2.6, availW / base.width));
+        await renderPage(state.currentPage);
       }
-      await renderPage(state.currentPage);
     }
 
     async function renderThumbnails() {
@@ -956,25 +1072,21 @@
         const wrap = document.createElement('div');
         wrap.dataset.page = i;
         wrap.className = 'thumb-item p-1.5 rounded-xl border-2 border-transparent hover:bg-slate-100 cursor-pointer text-center transition';
-        wrap.innerHTML = `
-          <canvas class="w-full rounded border border-slate-200 bg-white mb-1 block"></canvas>
-          <span class="text-[11px] font-medium text-slate-600">第 ${i} 页</span>
-        `;
+        wrap.innerHTML = `<canvas class="w-full rounded border border-slate-200 bg-white mb-1 block"></canvas><span class="text-[11px] font-medium text-slate-600">第 ${i} 页</span>`;
         wrap.addEventListener('click', () => renderPage(i));
         dom.thumbnailList.appendChild(wrap);
         try {
           const p = await state.pdfDoc.getPage(i);
-          const vp = p.getViewport({ scale: 0.22 });
+          const vp = p.getViewport({ scale: 0.2 });
           const c = wrap.querySelector('canvas');
-          c.width = vp.width;
-          c.height = vp.height;
+          c.width = vp.width; c.height = vp.height;
           await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         } catch (e) {}
       }
-      highlightActiveThumbnail();
+      highlightActiveThumb();
     }
 
-    function highlightActiveThumbnail() {
+    function highlightActiveThumb() {
       document.querySelectorAll('.thumb-item').forEach(el => {
         const active = Number(el.dataset.page) === state.currentPage;
         el.classList.toggle('border-indigo-500', active);
@@ -983,163 +1095,243 @@
       });
     }
 
-    // ==================== 6. 归一化坐标标注引擎 ====================
-    function getNormalizedPos(e) {
-      const rect = dom.annoCanvas.getBoundingClientRect();
-      return {
-        x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
-        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
-      };
+    // ==================== 6. 一键查词 & 生词自动高亮标记 ====================
+    function applyVocabHighlights() {
+      const vocabSet = new Set(state.data.vocab.map(v => v.word.toLowerCase()));
+
+      // 1. 体验页标记
+      dom.demoPageLayer.querySelectorAll('.demo-word').forEach(sp => {
+        const w = sp.dataset.word;
+        sp.classList.toggle('vocab-mark', vocabSet.has(w));
+      });
+
+      // 2. PDF TextLayer 标记
+      if (!state.isDemoMode && vocabSet.size > 0) {
+        dom.textLayer.querySelectorAll('span').forEach(sp => {
+          const txt = sp.textContent || '';
+          const words = txt.toLowerCase().match(/[a-z]{3,}/g);
+          const matched = words && words.some(w => vocabSet.has(w));
+          sp.classList.toggle('vocab-mark', !!matched);
+        });
+      }
+    }
+
+    // 体验页点击单词查词
+    dom.demoPageLayer.addEventListener('click', (e) => {
+      if (state.mode !== 'lookup') return;
+      const target = e.target.closest('.demo-word');
+      if (target) {
+        lookupWord(target.textContent.trim(), e.clientX, e.clientY);
+      }
+    });
+
+    // PDF TextLayer 划词/双击查词
+    dom.textLayer.addEventListener('mouseup', (e) => {
+      if (state.mode !== 'lookup') return;
+      const sel = window.getSelection().toString().trim();
+      const match = sel.match(/[A-Za-z]{2,}/);
+      if (match) {
+        lookupWord(match[0], e.clientX, e.clientY);
+      }
+    });
+
+    async function lookupWord(rawWord, clientX, clientY) {
+      const word = rawWord.toLowerCase().replace(/[^a-z]/g, '');
+      if (!word || word.length < 2) return;
+
+      // 定位弹窗
+      const popupW = 288, popupH = 210;
+      const left = Math.min(window.innerWidth - popupW - 16, Math.max(16, clientX - 40));
+      const top = clientY + popupH + 20 > window.innerHeight ? Math.max(16, clientY - popupH - 12) : clientY + 14;
+      dom.dictPopup.style.left = `${left}px`;
+      dom.dictPopup.style.top = `${top}px`;
+      dom.dictPopup.classList.remove('hidden');
+
+      dom.dictWord.textContent = word;
+      const local = LOCAL_DICT[word];
+      const alreadySaved = state.data.vocab.some(v => v.word.toLowerCase() === word);
+      dom.btnAddVocab.textContent = alreadySaved ? '✓ 已在生词本中（点击更新）' : '加入生词本并标记';
+
+      if (local) {
+        dom.dictPhonetic.textContent = local.p;
+        dom.dictZh.textContent = local.zh;
+        dom.dictEn.textContent = local.en;
+        state.currentDictEntry = { word, phonetic: local.p, zh: local.zh, en: local.en, audio: '' };
+      } else {
+        dom.dictPhonetic.textContent = '查询音标...';
+        dom.dictZh.textContent = '正在获取中文释义...';
+        dom.dictEn.textContent = '';
+        state.currentDictEntry = { word, phonetic: '', zh: '暂无中文释义', en: '', audio: '' };
+
+        // 并行请求英文词典与中文翻译
+        try {
+          const [enRes, zhRes] = await Promise.allSettled([
+            fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`).then(r => r.ok ? r.json() : null),
+            fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|zh-CN`).then(r => r.ok ? r.json() : null)
+          ]);
+
+          if (enRes.status === 'fulfilled' && Array.isArray(enRes.value) && enRes.value[0]) {
+            const entry = enRes.value[0];
+            const phonetic = entry.phonetic || (entry.phonetics?.find(p => p.text)?.text || '');
+            const audio = entry.phonetics?.find(p => p.audio)?.audio || '';
+            const def = entry.meanings?.[0]?.definitions?.[0]?.definition || '';
+            const pos = entry.meanings?.[0]?.partOfSpeech || '';
+            state.currentDictEntry.phonetic = phonetic;
+            state.currentDictEntry.en = pos ? `(${pos}) ${def}` : def;
+            state.currentDictEntry.audio = audio;
+          }
+          if (zhRes.status === 'fulfilled' && zhRes.value?.responseData?.translatedText) {
+            state.currentDictEntry.zh = zhRes.value.responseData.translatedText;
+          }
+          if (dom.dictWord.textContent === word) {
+            dom.dictPhonetic.textContent = state.currentDictEntry.phonetic || '';
+            dom.dictZh.textContent = state.currentDictEntry.zh;
+            dom.dictEn.textContent = state.currentDictEntry.en;
+          }
+        } catch (err) {
+          dom.dictZh.textContent = '网络查词失败（离线模式仅支持内置词库）';
+        }
+      }
+    }
+
+    function speakWord(word, audioUrl = '') {
+      if (audioUrl) {
+        new Audio(audioUrl).play().catch(() => fallbackSpeech(word));
+      } else {
+        fallbackSpeech(word);
+      }
+    }
+    function fallbackSpeech(word) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(word);
+        u.lang = 'en-US';
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    document.getElementById('btnDictSpeak').addEventListener('click', () => {
+      if (state.currentDictEntry) speakWord(state.currentDictEntry.word, state.currentDictEntry.audio);
+    });
+    document.getElementById('btnDictClose').addEventListener('click', () => dom.dictPopup.classList.add('hidden'));
+    dom.btnAddVocab.addEventListener('click', () => {
+      if (!state.currentDictEntry) return;
+      const { word, phonetic, zh, en } = state.currentDictEntry;
+      const idx = state.data.vocab.findIndex(v => v.word.toLowerCase() === word.toLowerCase());
+      const item = { word, phonetic, zh, en, examId: state.examId, addedAt: new Date().toLocaleDateString() };
+      if (idx !== -1) state.data.vocab[idx] = item;
+      else state.data.vocab.unshift(item);
+      saveAllToStorage();
+      applyVocabHighlights();
+      renderVocabList();
+      dom.dictPopup.classList.add('hidden');
+      showToast(`已将 "${word}" 加入生词本并自动标记`, 'success');
+    });
+
+    // ==================== 7. 双模式切换与手写标注引擎 ====================
+    function setMode(mode) {
+      state.mode = mode;
+      const isLookup = mode === 'lookup';
+      document.getElementById('btnModeLookup').className = `mode-btn flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${isLookup ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`;
+      document.getElementById('btnModeAnnotate').className = `mode-btn flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${!isLookup ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`;
+
+      dom.annotateToolbar.classList.toggle('hidden', isLookup);
+      dom.annoCanvas.classList.toggle('pointer-events-none', isLookup);
+      dom.annoCanvas.classList.toggle('drawing-active', !isLookup);
+      if (!isLookup) dom.dictPopup.classList.add('hidden');
+    }
+
+    function getPageAnnos(p = state.currentPage) {
+      const ed = getExamData();
+      if (!ed.annotations[p]) ed.annotations[p] = [];
+      return ed.annotations[p];
+    }
+
+    function pushUndo() {
+      const k = `${state.examId}_${state.currentPage}`;
+      if (!state.undoStack[k]) state.undoStack[k] = [];
+      state.undoStack[k].push(JSON.parse(JSON.stringify(getPageAnnos())));
+      if (state.undoStack[k].length > 30) state.undoStack[k].shift();
+      state.redoStack[k] = [];
+      updateHistoryButtons();
+    }
+
+    function updateHistoryButtons() {
+      const k = `${state.examId}_${state.currentPage}`;
+      document.getElementById('btnUndo').disabled = !(state.undoStack[k]?.length > 0);
+      document.getElementById('btnRedo').disabled = !(state.redoStack[k]?.length > 0);
     }
 
     function redrawAnnotations() {
-      const w = dom.annoCanvas.width;
-      const h = dom.annoCanvas.height;
-      const dpr = window.devicePixelRatio || 1;
+      const w = dom.annoCanvas.width, h = dom.annoCanvas.height, dpr = window.devicePixelRatio || 1;
       annoCtx.clearRect(0, 0, w, h);
+      const list = state.currentAnno ? [...getPageAnnos(), state.currentAnno] : getPageAnnos();
 
-      const list = getPageAnnotations();
-      const items = state.currentAnno ? [...list, state.currentAnno] : list;
-
-      for (const item of items) {
+      for (const it of list) {
         annoCtx.save();
-        const sw = item.width * state.scale * dpr;
-
-        if (item.type === 'pen' || item.type === 'highlighter') {
-          if (!item.points || item.points.length < 2) { annoCtx.restore(); continue; }
-          annoCtx.strokeStyle = item.color;
-          annoCtx.lineCap = 'round';
-          annoCtx.lineJoin = 'round';
-          if (item.type === 'highlighter') {
-            annoCtx.globalAlpha = 0.34;
-            annoCtx.lineWidth = sw * 3.5;
-          } else {
-            annoCtx.lineWidth = sw;
-          }
+        const sw = it.width * state.scale * dpr;
+        if (it.type === 'pen' || it.type === 'highlighter') {
+          if (!it.points || it.points.length < 2) { annoCtx.restore(); continue; }
+          annoCtx.strokeStyle = it.color;
+          annoCtx.lineCap = 'round'; annoCtx.lineJoin = 'round';
+          if (it.type === 'highlighter') { annoCtx.globalAlpha = 0.34; annoCtx.lineWidth = sw * 3.5; }
+          else annoCtx.lineWidth = sw;
           annoCtx.beginPath();
-          annoCtx.moveTo(item.points[0].x * w, item.points[0].y * h);
-          for (let i = 1; i < item.points.length - 1; i++) {
-            const xc = ((item.points[i].x + item.points[i + 1].x) / 2) * w;
-            const yc = ((item.points[i].y + item.points[i + 1].y) / 2) * h;
-            annoCtx.quadraticCurveTo(item.points[i].x * w, item.points[i].y * h, xc, yc);
-          }
-          const last = item.points[item.points.length - 1];
-          annoCtx.lineTo(last.x * w, last.y * h);
+          annoCtx.moveTo(it.points[0].x * w, it.points[0].y * h);
+          for (let i = 1; i < it.points.length; i++) annoCtx.lineTo(it.points[i].x * w, it.points[i].y * h);
           annoCtx.stroke();
-        } else if (item.type === 'line') {
-          annoCtx.strokeStyle = item.color;
-          annoCtx.lineWidth = sw;
-          annoCtx.lineCap = 'round';
-          annoCtx.beginPath();
-          annoCtx.moveTo(item.x1 * w, item.y1 * h);
-          annoCtx.lineTo(item.x2 * w, item.y2 * h);
-          annoCtx.stroke();
-        } else if (item.type === 'rect') {
-          annoCtx.strokeStyle = item.color;
-          annoCtx.lineWidth = sw;
-          annoCtx.strokeRect(item.x1 * w, item.y1 * h, (item.x2 - item.x1) * w, (item.y2 - item.y1) * h);
-        } else if (item.type === 'text') {
-          const fs = Math.max(12, 13.5 * state.scale * dpr);
+        } else if (it.type === 'line') {
+          annoCtx.strokeStyle = it.color; annoCtx.lineWidth = sw; annoCtx.lineCap = 'round';
+          annoCtx.beginPath(); annoCtx.moveTo(it.x1 * w, it.y1 * h); annoCtx.lineTo(it.x2 * w, it.y2 * h); annoCtx.stroke();
+        } else if (it.type === 'rect') {
+          annoCtx.strokeStyle = it.color; annoCtx.lineWidth = sw;
+          annoCtx.strokeRect(it.x1 * w, it.y1 * h, (it.x2 - it.x1) * w, (it.y2 - it.y1) * h);
+        } else if (it.type === 'text') {
+          const fs = Math.max(12, 13 * state.scale * dpr);
           annoCtx.font = `600 ${fs}px Inter, "PingFang SC", sans-serif`;
-          const lines = item.text.split('\n');
-          const lh = fs * 1.35;
+          const lines = it.text.split('\n'), lh = fs * 1.35;
           const maxW = Math.max(...lines.map(l => annoCtx.measureText(l).width));
-          const pad = 6 * state.scale * dpr;
-          const bx = item.x * w, by = item.y * h;
-          const bw = maxW + pad * 2, bh = lines.length * lh + pad * 1.6;
-
-          annoCtx.fillStyle = 'rgba(255, 251, 235, 0.95)';
-          annoCtx.strokeStyle = item.color;
-          annoCtx.lineWidth = 1.5 * dpr;
-          annoCtx.beginPath();
-          annoCtx.roundRect(bx, by, bw, bh, 6 * dpr);
-          annoCtx.fill();
-          annoCtx.stroke();
-
-          annoCtx.fillStyle = item.color;
-          annoCtx.textBaseline = 'top';
-          lines.forEach((l, idx) => annoCtx.fillText(l, bx + pad, by + pad * 0.8 + idx * lh));
+          const pad = 6 * dpr, bx = it.x * w, by = it.y * h;
+          annoCtx.fillStyle = 'rgba(255,251,235,0.95)'; annoCtx.strokeStyle = it.color; annoCtx.lineWidth = 1.5 * dpr;
+          annoCtx.beginPath(); annoCtx.roundRect(bx, by, maxW + pad * 2, lines.length * lh + pad * 1.5, 6 * dpr);
+          annoCtx.fill(); annoCtx.stroke();
+          annoCtx.fillStyle = it.color; annoCtx.textBaseline = 'top';
+          lines.forEach((l, i) => annoCtx.fillText(l, bx + pad, by + pad * 0.75 + i * lh));
         }
         annoCtx.restore();
       }
     }
 
-    function hitTestAnnotation(pos, targetTypes = null) {
-      const list = getPageAnnotations();
-      const th = 0.018;
-      for (let i = list.length - 1; i >= 0; i--) {
-        const item = list[i];
-        if (targetTypes && !targetTypes.includes(item.type)) continue;
-        if (item.type === 'pen' || item.type === 'highlighter') {
-          for (const pt of item.points) {
-            if (Math.hypot(pt.x - pos.x, pt.y - pos.y) < th) return i;
-          }
-        } else if (item.type === 'line') {
-          if (pointToSegDist(pos.x, pos.y, item.x1, item.y1, item.x2, item.y2) < th) return i;
-        } else if (item.type === 'rect') {
-          const minX = Math.min(item.x1, item.x2), maxX = Math.max(item.x1, item.x2);
-          const minY = Math.min(item.y1, item.y2), maxY = Math.max(item.y1, item.y2);
-          if (pos.x >= minX - th && pos.x <= maxX + th && pos.y >= minY - th && pos.y <= maxY + th) return i;
-        } else if (item.type === 'text') {
-          if (pos.x >= item.x - 0.01 && pos.x <= item.x + 0.22 && pos.y >= item.y - 0.01 && pos.y <= item.y + 0.08) return i;
-        }
-      }
-      return -1;
+    function getNormPos(e) {
+      const r = dom.annoCanvas.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) };
     }
 
-    function pointToSegDist(px, py, x1, y1, x2, y2) {
-      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
-      if (l2 === 0) return Math.hypot(px - x1, py - y1);
-      const t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2));
-      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
-    }
-
-    // Canvas Pointer Events
     dom.annoCanvas.addEventListener('pointerdown', (e) => {
-      const pos = getNormalizedPos(e);
-      if (state.tool === 'pointer') {
-        const idx = hitTestAnnotation(pos, ['text']);
-        if (idx !== -1) {
-          const item = getPageAnnotations()[idx];
-          state.draggingTextId = item.id;
-          state.dragOffset = { x: pos.x - item.x, y: pos.y - item.y };
-          pushUndoSnapshot();
-          dom.annoCanvas.setPointerCapture(e.pointerId);
-        }
-        return;
-      }
+      if (state.mode !== 'annotate') return;
+      const pos = getNormPos(e);
       if (state.tool === 'text') {
-        openTextModal(pos, null);
+        state.pendingTextPos = pos;
+        document.getElementById('textModalInput').value = '';
+        document.getElementById('textModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('textModalInput').focus(), 40);
         return;
       }
       if (state.tool === 'eraser') {
-        state.isDrawing = true;
-        eraseAt(pos);
-        dom.annoCanvas.setPointerCapture(e.pointerId);
-        return;
+        state.isDrawing = true; eraseAt(pos); dom.annoCanvas.setPointerCapture(e.pointerId); return;
       }
-
       state.isDrawing = true;
       dom.annoCanvas.setPointerCapture(e.pointerId);
       if (state.tool === 'pen' || state.tool === 'highlighter') {
-        state.currentAnno = { id: Date.now() + Math.random(), type: state.tool, color: state.color, width: state.lineWidth, points: [pos] };
-      } else if (state.tool === 'line' || state.tool === 'rect') {
-        state.currentAnno = { id: Date.now() + Math.random(), type: state.tool, color: state.color, width: state.lineWidth, x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
+        state.currentAnno = { type: state.tool, color: state.color, width: state.lineWidth, points: [pos] };
+      } else {
+        state.currentAnno = { type: state.tool, color: state.color, width: state.lineWidth, x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
       }
     });
 
     dom.annoCanvas.addEventListener('pointermove', (e) => {
-      const pos = getNormalizedPos(e);
-      if (state.draggingTextId) {
-        const item = getPageAnnotations().find(a => a.id === state.draggingTextId);
-        if (item) {
-          item.x = Math.max(0, Math.min(0.95, pos.x - state.dragOffset.x));
-          item.y = Math.max(0, Math.min(0.95, pos.y - state.dragOffset.y));
-          redrawAnnotations();
-        }
-        return;
-      }
       if (!state.isDrawing) return;
+      const pos = getNormPos(e);
       if (state.tool === 'eraser') { eraseAt(pos); return; }
       if (state.currentAnno) {
         if (state.tool === 'pen' || state.tool === 'highlighter') state.currentAnno.points.push(pos);
@@ -1149,507 +1341,622 @@
     });
 
     dom.annoCanvas.addEventListener('pointerup', () => {
-      if (state.draggingTextId) {
-        state.draggingTextId = null;
-        scheduleAutoSave();
-        return;
-      }
       if (!state.isDrawing) return;
       state.isDrawing = false;
       if (state.currentAnno) {
-        pushUndoSnapshot();
-        getPageAnnotations().push(state.currentAnno);
+        pushUndo();
+        getPageAnnos().push(state.currentAnno);
         state.currentAnno = null;
         redrawAnnotations();
-        scheduleAutoSave();
-      }
-    });
-
-    dom.annoCanvas.addEventListener('dblclick', (e) => {
-      if (state.tool !== 'pointer') return;
-      const idx = hitTestAnnotation(getNormalizedPos(e), ['text']);
-      if (idx !== -1) {
-        const item = getPageAnnotations()[idx];
-        openTextModal({ x: item.x, y: item.y }, item);
+        saveAllToStorage();
       }
     });
 
     function eraseAt(pos) {
-      const idx = hitTestAnnotation(pos);
-      if (idx !== -1) {
-        pushUndoSnapshot();
-        getPageAnnotations().splice(idx, 1);
-        redrawAnnotations();
-        scheduleAutoSave();
+      const list = getPageAnnos();
+      for (let i = list.length - 1; i >= 0; i--) {
+        const it = list[i];
+        let hit = false;
+        if (it.points) hit = it.points.some(pt => Math.hypot(pt.x - pos.x, pt.y - pos.y) < 0.02);
+        else if (it.x1 !== undefined) hit = pos.x >= Math.min(it.x1, it.x2) - 0.02 && pos.x <= Math.max(it.x1, it.x2) + 0.02 && pos.y >= Math.min(it.y1, it.y2) - 0.02 && pos.y <= Math.max(it.y1, it.y2) + 0.02;
+        else if (it.type === 'text') hit = Math.abs(pos.x - it.x) < 0.12 && Math.abs(pos.y - it.y) < 0.06;
+        if (hit) { pushUndo(); list.splice(i, 1); redrawAnnotations(); saveAllToStorage(); break; }
       }
     }
 
-    // ==================== 7. 听力播放器与 A-B 复读机 ====================
-    function updatePlayIcon(isPlaying) {
-      dom.iconPlay.classList.toggle('hidden', isPlaying);
-      dom.iconPause.classList.toggle('hidden', !isPlaying);
-    }
-
-    function resetABLoop() {
-      state.abState = 0;
-      state.abPointA = null;
-      state.abPointB = null;
-      dom.abBadge.classList.add('hidden');
-      dom.abBadge.textContent = '';
-      dom.btnABLoop.classList.remove('bg-indigo-50', 'border-indigo-400', 'text-indigo-700');
-    }
-
-    dom.btnAudioPlay.addEventListener('click', () => {
-      if (!dom.audioEl.src) {
-        showToast('请先加载音频文件', 'error');
-        return;
-      }
-      if (dom.audioEl.paused) {
-        dom.audioEl.play().catch(() => showToast('无法播放当前音频，请检查文件是否已上传', 'error'));
-      } else {
-        dom.audioEl.pause();
-      }
-    });
-
-    dom.audioEl.addEventListener('play', () => updatePlayIcon(true));
-    dom.audioEl.addEventListener('pause', () => updatePlayIcon(false));
-    dom.audioEl.addEventListener('ended', () => updatePlayIcon(false));
-
-    dom.audioEl.addEventListener('loadedmetadata', () => {
-      dom.audioDurTime.textContent = formatTime(dom.audioEl.duration);
-      dom.audioSeek.max = dom.audioEl.duration || 100;
-    });
-
-    dom.audioEl.addEventListener('timeupdate', () => {
-      const cur = dom.audioEl.currentTime;
-      dom.audioCurTime.textContent = formatTime(cur);
-      dom.audioSeek.value = cur;
-      // A-B 复读区间检测
-      if (state.abState === 2 && state.abPointB !== null && cur >= state.abPointB) {
-        dom.audioEl.currentTime = state.abPointA;
-      }
-    });
-
-    dom.audioSeek.addEventListener('input', (e) => {
-      dom.audioEl.currentTime = Number(e.target.value);
-    });
-
-    document.getElementById('btnAudioBack5').addEventListener('click', () => {
-      dom.audioEl.currentTime = Math.max(0, dom.audioEl.currentTime - 5);
-    });
-    document.getElementById('btnAudioFwd5').addEventListener('click', () => {
-      dom.audioEl.currentTime = Math.min(dom.audioEl.duration || 0, dom.audioEl.currentTime + 5);
-    });
-
-    dom.audioSpeed.addEventListener('change', (e) => {
-      dom.audioEl.playbackRate = Number(e.target.value);
-    });
-
-    dom.btnABLoop.addEventListener('click', () => {
-      if (!dom.audioEl.duration) { showToast('请先加载有效音频', 'error'); return; }
-      if (state.abState === 0) {
-        state.abPointA = dom.audioEl.currentTime;
-        state.abState = 1;
-        dom.abBadge.textContent = `A:${formatTime(state.abPointA)}`;
-        dom.abBadge.classList.remove('hidden');
-        dom.btnABLoop.classList.add('bg-indigo-50', 'border-indigo-400', 'text-indigo-700');
-        showToast(`已设 A 点 (${formatTime(state.abPointA)})，再点一次设 B 点`);
-      } else if (state.abState === 1) {
-        const now = dom.audioEl.currentTime;
-        if (now <= state.abPointA + 0.5) {
-          showToast('B 点需晚于 A 点，请继续播放后再设', 'error');
-          return;
-        }
-        state.abPointB = now;
-        state.abState = 2;
-        dom.abBadge.textContent = `${formatTime(state.abPointA)}-${formatTime(state.abPointB)}`;
-        dom.audioEl.currentTime = state.abPointA;
-        if (dom.audioEl.paused) dom.audioEl.play();
-        showToast('已开启 A-B 区间复读', 'success');
-      } else {
-        resetABLoop();
-        showToast('已取消 A-B 复读');
-      }
-    });
-
-    document.getElementById('btnAudioMute').addEventListener('click', () => {
-      dom.audioEl.muted = !dom.audioEl.muted;
-      dom.iconVolOn.classList.toggle('hidden', dom.audioEl.muted);
-      dom.iconVolOff.classList.toggle('hidden', !dom.audioEl.muted);
-    });
-    dom.audioVol.addEventListener('input', (e) => {
-      dom.audioEl.volume = Number(e.target.value);
-      dom.audioEl.muted = dom.audioEl.volume === 0;
-      dom.iconVolOn.classList.toggle('hidden', dom.audioEl.muted);
-      dom.iconVolOff.classList.toggle('hidden', !dom.audioEl.muted);
-    });
-
-    // ==================== 8. 四级全卷分栏答题卡 ====================
-    function setActiveTab(tab) {
-      state.activeTab = tab;
-      document.querySelectorAll('.ans-tab').forEach(btn => {
-        const active = btn.dataset.tab === tab;
-        btn.classList.toggle('bg-white', active);
-        btn.classList.toggle('text-indigo-700', active);
-        btn.classList.toggle('shadow-xs', active);
-        btn.classList.toggle('text-slate-500', !active);
+    // ==================== 8. Tab 1: 答题卡、一键判分与二刷 ====================
+    function setSecTab(sec) {
+      state.activeSecTab = sec;
+      document.querySelectorAll('.sec-tab').forEach(b => {
+        const a = b.dataset.sec === sec;
+        b.classList.toggle('bg-white', a); b.classList.toggle('text-indigo-700', a); b.classList.toggle('shadow-xs', a);
+        b.classList.toggle('text-slate-500', !a);
       });
       renderAnswerSheet();
     }
 
     function renderAnswerSheet() {
-      const container = dom.answerSheetContainer;
-      container.innerHTML = '';
+      const exam = getExamObj();
+      const ed = getExamData();
+      const c = dom.answerSheetContainer;
+      c.innerHTML = '';
 
-      if (state.activeTab === 'listening' || state.activeTab === 'reading') {
-        const start = state.activeTab === 'listening' ? 1 : 46;
-        const end = state.activeTab === 'listening' ? 25 : 55;
+      if (state.activeSecTab === 'listening' && exam.listeningHint) {
+        c.innerHTML = `<div class="p-2.5 mb-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800">${exam.listeningHint}</div>`;
+      }
+
+      const isChoice = state.activeSecTab === 'listening' || state.activeSecTab === 'reading';
+      const [start, end] = state.activeSecTab === 'listening' ? [1, 25] : state.activeSecTab === 'banked' ? [26, 35] : state.activeSecTab === 'matching' ? [36, 45] : [46, 55];
+
+      if (isChoice) {
         for (let q = start; q <= end; q++) {
+          const userAns = ed.answers[q] || '';
+          const correctAns = exam.answers[q];
+          const isGraded = ed.graded && correctAns;
+          const isRight = isGraded && userAns === correctAns;
+
           const row = document.createElement('div');
-          row.className = 'flex items-center justify-between gap-2 text-xs';
+          row.className = `flex items-center justify-between gap-2 text-xs p-1 rounded-lg ${isGraded ? 'cursor-pointer hover:bg-slate-50' : ''}`;
           row.innerHTML = `
-            <span class="font-mono font-semibold text-slate-600 w-6">${q}.</span>
+            <span class="font-mono font-bold w-7 ${isGraded ? (isRight ? 'text-emerald-600' : 'text-red-600') : 'text-slate-600'}">${q}.</span>
             <div class="flex-1 grid grid-cols-4 gap-1">
               ${['A', 'B', 'C', 'D'].map(opt => {
-                const sel = state.answers[q] === opt;
-                return `<button data-q="${q}" data-opt="${opt}" class="ans-btn py-1 rounded-md font-medium border transition ${
-                  sel ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }">${opt}</button>`;
+                let cls = 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
+                if (isGraded) {
+                  if (opt === correctAns) cls = 'bg-emerald-600 text-white border-emerald-600';
+                  else if (opt === userAns && userAns !== correctAns) cls = 'bg-red-500 text-white border-red-500';
+                } else if (userAns === opt) {
+                  cls = 'bg-indigo-600 text-white border-indigo-600';
+                }
+                return `<button data-q="${q}" data-opt="${opt}" class="ans-btn py-1 rounded-md font-semibold border transition ${cls}">${opt}</button>`;
               }).join('')}
             </div>`;
-          container.appendChild(row);
+          if (isGraded) row.addEventListener('click', () => showExplanation(q));
+          c.appendChild(row);
         }
-        container.querySelectorAll('.ans-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
+        c.querySelectorAll('.ans-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            if (ed.graded) return;
+            e.stopPropagation();
             const q = btn.dataset.q, opt = btn.dataset.opt;
-            state.answers[q] = state.answers[q] === opt ? '' : opt;
+            ed.answers[q] = ed.answers[q] === opt ? '' : opt;
             renderAnswerSheet();
-            scheduleAutoSave();
+            saveAllToStorage();
           });
         });
       } else {
-        // 选词填空 (26-35, A-O) 或 段落匹配 (36-45, A-P)
-        const isBanked = state.activeTab === 'banked';
-        const start = isBanked ? 26 : 36;
-        const end = isBanked ? 35 : 45;
-        const letters = (isBanked ? 'ABCDEFGHIJKLMNO' : 'ABCDEFGHIJKLMNOP').split('');
+        const letters = (state.activeSecTab === 'banked' ? 'ABCDEFGHIJKLMNO' : 'ABCDEFGHIJKLMNOP').split('');
         const grid = document.createElement('div');
         grid.className = 'grid grid-cols-2 gap-2';
         for (let q = start; q <= end; q++) {
-          const val = state.answers[q] || '';
+          const userAns = ed.answers[q] || '';
+          const correctAns = exam.answers[q];
+          const isGraded = ed.graded && correctAns;
+          const isRight = isGraded && userAns === correctAns;
           const cell = document.createElement('div');
-          cell.className = 'flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs';
+          cell.className = `flex items-center justify-between border rounded-lg px-2 py-1 text-xs ${isGraded ? (isRight ? 'bg-emerald-50 border-emerald-300 cursor-pointer' : 'bg-red-50 border-red-300 cursor-pointer') : 'bg-slate-50 border-slate-200'}`;
           cell.innerHTML = `
-            <span class="font-mono font-semibold text-slate-600">${q}.</span>
-            <select data-q="${q}" class="ans-select bg-white border border-slate-200 rounded px-1.5 py-0.5 text-xs font-medium text-indigo-700 focus:outline-none focus:border-indigo-500">
-              <option value="">--</option>
-              ${letters.map(l => `<option value="${l}" ${val === l ? 'selected' : ''}>${l}</option>`).join('')}
-            </select>`;
+            <span class="font-mono font-bold ${isGraded ? (isRight ? 'text-emerald-700' : 'text-red-700') : 'text-slate-600'}">${q}.</span>
+            ${isGraded
+              ? `<span class="font-semibold">${userAns || '-'} <span class="text-emerald-700">(${correctAns})</span></span>`
+              : `<select data-q="${q}" class="ans-select bg-white border border-slate-200 rounded px-1 py-0.5 text-xs font-semibold text-indigo-700">
+                  <option value="">--</option>
+                  ${letters.map(l => `<option value="${l}" ${userAns === l ? 'selected' : ''}>${l}</option>`).join('')}
+                </select>`
+            }`;
+          if (isGraded) cell.addEventListener('click', () => showExplanation(q));
           grid.appendChild(cell);
         }
-        container.appendChild(grid);
-        container.querySelectorAll('.ans-select').forEach(sel => {
+        c.appendChild(grid);
+        c.querySelectorAll('.ans-select').forEach(sel => {
           sel.addEventListener('change', (e) => {
-            state.answers[e.target.dataset.q] = e.target.value;
-            scheduleAutoSave();
+            ed.answers[e.target.dataset.q] = e.target.value;
+            saveAllToStorage();
           });
         });
       }
     }
 
-    document.querySelectorAll('.ans-tab').forEach(btn => {
-      btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
-    });
+    function showExplanation(q) {
+      const exam = getExamObj();
+      const ed = getExamData();
+      const userAns = ed.answers[q] || '未填';
+      const correctAns = exam.answers[q] || '暂无';
+      const exp = exam.explanations[q] || '该题暂无详细文字解析。';
+      dom.expTitle.textContent = `第 ${q} 题解析 · 你的答案: ${userAns} / 正确答案: ${correctAns}`;
+      dom.expBody.textContent = exp;
+      dom.explanationCard.classList.remove('hidden');
+    }
 
-    document.getElementById('btnResetAnswers').addEventListener('click', () => {
-      state.answers = {};
-      renderAnswerSheet();
-      scheduleAutoSave();
-      showToast('已清空当前卷答题卡');
-    });
-
-    dom.notesArea.addEventListener('input', scheduleAutoSave);
-
-    document.getElementById('btnCopyAnswers').addEventListener('click', () => {
-      const fmtRange = (s, e) => {
-        const arr = [];
-        for (let i = s; i <= e; i++) if (state.answers[i]) arr.push(`${i}:${state.answers[i]}`);
-        return arr.length ? arr.join(' ') : '（未填）';
+    function renderGradeSummary() {
+      const exam = getExamObj(), ed = getExamData();
+      if (!ed.graded) { dom.gradeSummaryCard.classList.add('hidden'); return; }
+      let total = 0, correct = 0;
+      const calc = (s, e) => {
+        let t = 0, c = 0;
+        for (let i = s; i <= e; i++) if (exam.answers[i]) { t++; if (ed.answers[i] === exam.answers[i]) c++; }
+        total += t; correct += c;
+        return t ? `${c}/${t}` : '待补';
       };
-      const notes = dom.notesArea.value.trim();
-      let text = `【四级刷题记录 - ${dom.fileNameBadge.textContent}】\n`;
-      text += `听力 (1-25): ${fmtRange(1, 25)}\n`;
-      text += `选词 (26-35): ${fmtRange(26, 35)}\n`;
-      text += `匹配 (36-45): ${fmtRange(36, 45)}\n`;
-      text += `阅读 (46-55): ${fmtRange(46, 55)}`;
-      if (notes) text += `\n\n【生词与笔记】\n${notes}`;
+      const l = calc(1, 25), b = calc(26, 35), m = calc(36, 45), r = calc(46, 55);
+      const acc = total ? Math.round((correct / total) * 100) : 0;
+      dom.gradeAccuracyBadge.textContent = `${correct}/${total} (${acc}%)`;
+      dom.gradeBreakdownText.textContent = `听力 ${l} · 选词 ${b} · 匹配 ${m} · 阅读 ${r}`;
+      dom.gradeSummaryCard.classList.remove('hidden');
+    }
 
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('已复制全卷答案与笔记！', 'success');
-      } catch (e) {
-        showToast('复制失败', 'error');
+    document.getElementById('btnSubmitGrade').addEventListener('click', () => {
+      const exam = getExamObj(), ed = getExamData();
+      let total = 0, correct = 0;
+      for (const [q, ans] of Object.entries(exam.answers)) {
+        total++;
+        if (ed.answers[q] === ans) correct++;
       }
-      document.body.removeChild(ta);
+      ed.graded = true;
+      const acc = total ? Math.round((correct / total) * 100) : 0;
+      state.data.history.unshift({
+        id: Date.now(), examId: exam.id, title: exam.title, correct, total, accuracy: acc,
+        time: new Date().toLocaleString()
+      });
+      if (state.data.history.length > 30) state.data.history.pop();
+      saveAllToStorage();
+      renderAnswerSheet();
+      renderGradeSummary();
+      renderHistoryList();
+      showToast(`判分完成！正确率 ${acc}% (${correct}/${total})`, 'success');
     });
 
-    // ==================== 9. 倒计时器 ====================
-    let timerSec = 2400, initTimerSec = 2400, timerId = null;
-    const timerDisplay = document.getElementById('timerDisplay');
-    const timerStatus = document.getElementById('timerStatus');
-    const btnTimerToggle = document.getElementById('btnTimerToggle');
-
-    function updateTimerUI() {
-      timerDisplay.textContent = formatTime(timerSec);
-    }
-    function stopTimer() {
-      if (timerId) { clearInterval(timerId); timerId = null; }
-      btnTimerToggle.textContent = '开始计时';
-      timerStatus.textContent = '已暂停';
-    }
-
-    document.querySelectorAll('.preset-timer').forEach(btn => {
-      btn.addEventListener('click', () => {
-        stopTimer();
-        initTimerSec = Number(btn.dataset.minutes) * 60;
-        timerSec = initTimerSec;
-        timerStatus.textContent = '就绪';
-        updateTimerUI();
+    document.getElementById('btnClearRedo').addEventListener('click', () => {
+      openConfirm('清除当前卷答案二刷？', '将清空本套试卷的答题卡选项与判分状态（保留你的生词本和笔记）。', () => {
+        const ed = getExamData();
+        ed.answers = {};
+        ed.graded = false;
+        dom.explanationCard.classList.add('hidden');
+        saveAllToStorage();
+        renderAnswerSheet();
+        renderGradeSummary();
+        showToast('已清除答案，可以开始二刷！');
       });
     });
 
-    btnTimerToggle.addEventListener('click', () => {
-      if (timerId) {
-        stopTimer();
-      } else {
-        if (timerSec <= 0) timerSec = initTimerSec;
-        btnTimerToggle.textContent = '暂停计时';
-        timerStatus.textContent = '计时中';
-        timerId = setInterval(() => {
-          timerSec--;
-          updateTimerUI();
-          if (timerSec <= 0) {
-            stopTimer();
-            timerStatus.textContent = '时间到';
-            showToast('⏰ 本模块倒计时已结束！', 'error');
-          }
+    document.getElementById('btnCloseExp').addEventListener('click', () => dom.explanationCard.classList.add('hidden'));
+
+    // ==================== 9. Tab 2: 我的作文 & 翻译 ====================
+    function setWTab(tab) {
+      state.activeWTab = tab;
+      document.querySelectorAll('.wtab-btn').forEach(b => {
+        const a = b.dataset.wtab === tab;
+        b.classList.toggle('bg-white', a); b.classList.toggle('text-indigo-700', a); b.classList.toggle('shadow-xs', a);
+        b.classList.toggle('text-slate-500', !a);
+      });
+      renderWritePanel();
+    }
+
+    function renderWritePanel() {
+      const exam = getExamObj(), ed = getExamData();
+      const isW = state.activeWTab === 'writing';
+      dom.writePromptTitle.textContent = isW ? 'Part I 写作题目 (要求 120–180 词)' : 'Part IV 汉译英题目';
+      dom.writePromptText.textContent = isW ? exam.writing.prompt : exam.translation.prompt;
+      dom.writeTextarea.value = isW ? (ed.writing || '') : (ed.translation || '');
+      updateWordCount();
+
+      const ref = isW ? exam.writing : exam.translation;
+      dom.refContentBox.innerHTML = `
+        <div><div class="font-bold text-indigo-800 mb-1">${isW ? '参考范文' : '参考译文'}</div><div class="whitespace-pre-line">${ref.ref}</div></div>
+        ${ref.zh ? `<div class="pt-2 border-t border-slate-100"><div class="font-bold text-slate-700 mb-1">参考译文</div><div class="whitespace-pre-line text-slate-600">${ref.zh}</div></div>` : ''}
+        <div class="pt-2 border-t border-slate-100"><div class="font-bold text-amber-800 mb-1">结构与高分解析</div><div class="whitespace-pre-line text-slate-600">${ref.analysis}</div></div>
+      `;
+    }
+
+    function updateWordCount() {
+      const txt = dom.writeTextarea.value.trim();
+      const words = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
+      dom.wordCountBadge.textContent = `${words} 词`;
+      const ok = state.activeWTab === 'writing' ? (words >= 120 && words <= 180) : words > 0;
+      dom.wordCountBadge.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`;
+    }
+
+    dom.writeTextarea.addEventListener('input', () => {
+      const ed = getExamData();
+      if (state.activeWTab === 'writing') ed.writing = dom.writeTextarea.value;
+      else ed.translation = dom.writeTextarea.value;
+      updateWordCount();
+      saveAllToStorage();
+    });
+
+    document.getElementById('btnToggleRef').addEventListener('click', () => {
+      dom.refContentBox.classList.toggle('hidden');
+      dom.refChevron.classList.toggle('rotate-180');
+    });
+
+    // ==================== 10. Tab 3: 生词本 & 导出中英 PDF ====================
+    function renderVocabList() {
+      const q = dom.vocabSearchInput.value.trim().toLowerCase();
+      const list = state.data.vocab.filter(v => !q || v.word.toLowerCase().includes(q) || (v.zh || '').includes(q));
+      dom.vocabCountBadge.textContent = state.data.vocab.length;
+      dom.vocabListContainer.innerHTML = '';
+
+      if (!list.length) {
+        dom.vocabListContainer.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">暂无生词。在“划词查词”模式下点击或选中试卷中的英文单词即可一键添加。</div>`;
+        return;
+      }
+
+      list.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-amber-300 transition text-xs';
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-slate-900 text-sm">${item.word}</span>
+              <span class="text-[10px] font-mono text-slate-400">${item.phonetic || ''}</span>
+              <button class="v-speak p-0.5 text-indigo-600 hover:bg-indigo-100 rounded" title="发音">🔊</button>
+            </div>
+            <button class="v-del text-slate-400 hover:text-red-500 text-[11px]">删除</button>
+          </div>
+          <div class="text-slate-700 font-medium">${item.zh || ''}</div>
+          ${item.en ? `<div class="text-[11px] text-slate-500 mt-0.5">${item.en}</div>` : ''}
+          <div class="text-[10px] text-slate-400 mt-1">${item.examId} · ${item.addedAt || ''}</div>
+        `;
+        card.querySelector('.v-speak').addEventListener('click', () => speakWord(item.word));
+        card.querySelector('.v-del').addEventListener('click', () => {
+          state.data.vocab = state.data.vocab.filter(v => v.word !== item.word);
+          saveAllToStorage();
+          applyVocabHighlights();
+          renderVocabList();
+        });
+        dom.vocabListContainer.appendChild(card);
+      });
+    }
+
+    dom.vocabSearchInput.addEventListener('input', renderVocabList);
+
+    document.getElementById('btnExportVocabPdf').addEventListener('click', () => {
+      if (!state.data.vocab.length) { showToast('生词本为空', 'error'); return; }
+      const win = window.open('', '_blank');
+      const rows = state.data.vocab.map((v, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><strong>${v.word}</strong><br/><span style="color:#64748b;font-size:11px">${v.phonetic || ''}</span></td>
+          <td>${v.zh || ''}</td>
+          <td style="color:#475569;font-size:12px">${v.en || ''}</td>
+          <td style="color:#64748b;font-size:11px">${v.examId}</td>
+        </tr>`).join('');
+      win.document.write(`
+        <!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>四级生词本中英对照表</title>
+        <style>
+          body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;padding:24px;color:#0f172a}
+          h1{font-size:20px;margin-bottom:4px} p{font-size:12px;color:#64748b;margin-bottom:16px}
+          table{width:100%;border-collapse:collapse;font-size:13px}
+          th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top}
+          th{background:#f1f5f9}
+          @media print { @page { size: A4; margin: 14mm; } }
+        </style></head><body>
+        <h1>四级真题在线 · 中英生词本</h1>
+        <p>共收录 ${state.data.vocab.length} 词 · 导出时间：${new Date().toLocaleString()}</p>
+        <table><thead><tr><th style="width:36px">#</th><th style="width:140px">单词 / 音标</th><th style="width:180px">中文释义</th><th>英文解释</th><th style="width:85px">来源</th></tr></thead><tbody>${rows}</tbody></table>
+        <script>window.onload=()=>{window.print();}<\/script></body></html>
+      `);
+      win.document.close();
+    });
+
+    document.getElementById('btnExportVocabCsv').addEventListener('click', () => {
+      if (!state.data.vocab.length) { showToast('生词本为空', 'error'); return; }
+      const header = 'Word,Phonetic,Chinese,English,Exam,Date\n';
+      const body = state.data.vocab.map(v => [v.word, v.phonetic, v.zh, v.en, v.examId, v.addedAt].map(s => `"${(s || '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'cet4_vocab.csv';
+      a.click();
+    });
+
+    // ==================== 11. Tab 4: 历史记录、JSON备份 & GitHub Gist 云同步 ====================
+    function renderHistoryList() {
+      dom.historyCount.textContent = `${state.data.history.length} 条`;
+      dom.historyList.innerHTML = '';
+      if (!state.data.history.length) {
+        dom.historyList.innerHTML = `<div class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-slate-100">暂无交卷记录</div>`;
+        return;
+      }
+      state.data.history.forEach(h => {
+        const el = document.createElement('div');
+        el.className = 'p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs';
+        el.innerHTML = `<div><div class="font-semibold text-slate-800">${h.title}</div><div class="text-[10px] text-slate-400">${h.time}</div></div><span class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg">${h.correct}/${h.total} (${h.accuracy}%)</span>`;
+        dom.historyList.appendChild(el);
+      });
+    }
+
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' }));
+      a.download = `cet4_pro_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('已导出全量 JSON 备份', 'success');
+    });
+
+    document.getElementById('jsonImportInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (parsed.exams) state.data.exams = parsed.exams;
+        if (parsed.vocab) state.data.vocab = parsed.vocab;
+        if (parsed.history) state.data.history = parsed.history;
+        saveAllToStorage();
+        renderAnswerSheet(); renderGradeSummary(); renderWritePanel(); renderVocabList(); renderHistoryList(); applyVocabHighlights(); redrawAnnotations();
+        showToast('备份导入成功！', 'success');
+      } catch (err) { showToast('JSON 文件格式错误', 'error'); }
+      e.target.value = '';
+    });
+
+    // GitHub Gist 云同步
+    dom.gistTokenInput.addEventListener('input', () => { state.data.gist.token = dom.gistTokenInput.value.trim(); saveAllToStorage(); });
+    dom.gistIdInput.addEventListener('input', () => { state.data.gist.gistId = dom.gistIdInput.value.trim(); saveAllToStorage(); });
+
+    document.getElementById('btnGistPush').addEventListener('click', async () => {
+      const token = dom.gistTokenInput.value.trim();
+      let gistId = dom.gistIdInput.value.trim();
+      if (!token) { showToast('请先填写 GitHub Token', 'error'); return; }
+      dom.gistStatusText.textContent = '正在推送到 GitHub Gist...';
+      const payload = {
+        description: 'CET-4 Pro Workspace Sync Data',
+        public: false,
+        files: { 'cet4_pro_sync.json': { content: JSON.stringify({ exams: state.data.exams, vocab: state.data.vocab, history: state.data.history }) } }
+      };
+      try {
+        const url = gistId ? `https://api.github.com/gists/${gistId}` : 'https://api.github.com/gists';
+        const resp = await fetch(url, {
+          method: gistId ? 'PATCH' : 'POST',
+          headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const res = await resp.json();
+        state.data.gist.gistId = res.id;
+        dom.gistIdInput.value = res.id;
+        saveAllToStorage();
+        dom.gistStatusText.textContent = `✓ 推送成功 (${new Date().toLocaleTimeString()})`;
+        showToast('已同步至云端 Gist！', 'success');
+      } catch (err) {
+        dom.gistStatusText.textContent = `推送失败：${err.message}`;
+        showToast('推送失败，请检查 Token 权限', 'error');
+      }
+    });
+
+    document.getElementById('btnGistPull').addEventListener('click', async () => {
+      const token = dom.gistTokenInput.value.trim();
+      const gistId = dom.gistIdInput.value.trim();
+      if (!token || !gistId) { showToast('请填写 Token 和 Gist ID', 'error'); return; }
+      dom.gistStatusText.textContent = '正在从云端拉取...';
+      try {
+        const resp = await fetch(`https://api.github.com/gists/${gistId}`, {
+          headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github+json' }
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const res = await resp.json();
+        const raw = res.files?.['cet4_pro_sync.json']?.content;
+        if (!raw) throw new Error('Gist 中未找到同步文件');
+        const parsed = JSON.parse(raw);
+        if (parsed.exams) state.data.exams = parsed.exams;
+        if (parsed.vocab) state.data.vocab = parsed.vocab;
+        if (parsed.history) state.data.history = parsed.history;
+        saveAllToStorage();
+        renderAnswerSheet(); renderGradeSummary(); renderWritePanel(); renderVocabList(); renderHistoryList(); applyVocabHighlights(); redrawAnnotations();
+        dom.gistStatusText.textContent = `✓ 拉取成功 (${new Date().toLocaleTimeString()})`;
+        showToast('已从云端恢复最新记录！', 'success');
+      } catch (err) {
+        dom.gistStatusText.textContent = `拉取失败：${err.message}`;
+        showToast('拉取失败，请检查 Gist ID', 'error');
+      }
+    });
+
+    // ==================== 12. 听力播放器 & 倒计时 & 基础事件 ====================
+    function loadAudioSource(url, label, isPreset = false) {
+      dom.audioEl.pause();
+      dom.audioEl.src = url;
+      dom.audioEl.load();
+      dom.audioTrackName.textContent = label;
+      dom.iconPlay.classList.remove('hidden'); dom.iconPause.classList.add('hidden');
+      dom.audioEl.onerror = () => {
+        if (isPreset) {
+          dom.audioEl.onerror = null;
+          dom.audioEl.src = createDemoWavUrl();
+          dom.audioTrackName.textContent = '演示提示音 (未上传MP3)';
+        }
+      };
+    }
+
+    function resetABLoop() {
+      state.abState = 0; state.abPointA = null; state.abPointB = null;
+      dom.abBadge.classList.add('hidden');
+      dom.btnABLoop.classList.remove('bg-indigo-50', 'border-indigo-400', 'text-indigo-700');
+    }
+
+    document.getElementById('btnAudioPlay').addEventListener('click', () => {
+      if (dom.audioEl.paused) dom.audioEl.play().catch(() => {});
+      else dom.audioEl.pause();
+    });
+    dom.audioEl.addEventListener('play', () => { dom.iconPlay.classList.add('hidden'); dom.iconPause.classList.remove('hidden'); });
+    dom.audioEl.addEventListener('pause', () => { dom.iconPlay.classList.remove('hidden'); dom.iconPause.classList.add('hidden'); });
+    dom.audioEl.addEventListener('loadedmetadata', () => { dom.audioDurTime.textContent = formatTime(dom.audioEl.duration); dom.audioSeek.max = dom.audioEl.duration || 100; });
+    dom.audioEl.addEventListener('timeupdate', () => {
+      const c = dom.audioEl.currentTime;
+      dom.audioCurTime.textContent = formatTime(c);
+      dom.audioSeek.value = c;
+      if (state.abState === 2 && state.abPointB !== null && c >= state.abPointB) dom.audioEl.currentTime = state.abPointA;
+    });
+    dom.audioSeek.addEventListener('input', e => { dom.audioEl.currentTime = Number(e.target.value); });
+    document.getElementById('btnAudioBack5').addEventListener('click', () => { dom.audioEl.currentTime = Math.max(0, dom.audioEl.currentTime - 5); });
+    document.getElementById('btnAudioFwd5').addEventListener('click', () => { dom.audioEl.currentTime = Math.min(dom.audioEl.duration || 0, dom.audioEl.currentTime + 5); });
+    dom.audioSpeed.addEventListener('change', e => { dom.audioEl.playbackRate = Number(e.target.value); });
+    dom.btnABLoop.addEventListener('click', () => {
+      if (!dom.audioEl.duration) return;
+      if (state.abState === 0) {
+        state.abPointA = dom.audioEl.currentTime; state.abState = 1;
+        dom.abBadge.textContent = `A:${formatTime(state.abPointA)}`; dom.abBadge.classList.remove('hidden');
+        dom.btnABLoop.classList.add('bg-indigo-50', 'border-indigo-400', 'text-indigo-700');
+      } else if (state.abState === 1) {
+        if (dom.audioEl.currentTime <= state.abPointA + 0.5) { showToast('B点需晚于A点', 'error'); return; }
+        state.abPointB = dom.audioEl.currentTime; state.abState = 2;
+        dom.abBadge.textContent = `${formatTime(state.abPointA)}-${formatTime(state.abPointB)}`;
+        dom.audioEl.currentTime = state.abPointA; dom.audioEl.play();
+      } else resetABLoop();
+    });
+
+    // 倒计时
+    let tSec = 2400, tInit = 2400, tId = null;
+    const tDisp = document.getElementById('timerDisplay'), tBtn = document.getElementById('btnTimerToggle');
+    document.getElementById('timerPresetSelect').addEventListener('change', (e) => {
+      if (tId) { clearInterval(tId); tId = null; tBtn.textContent = '开始'; }
+      tInit = Number(e.target.value) * 60; tSec = tInit; tDisp.textContent = formatTime(tSec);
+    });
+    tBtn.addEventListener('click', () => {
+      if (tId) { clearInterval(tId); tId = null; tBtn.textContent = '开始'; }
+      else {
+        tBtn.textContent = '暂停';
+        tId = setInterval(() => {
+          tSec--; tDisp.textContent = formatTime(tSec);
+          if (tSec <= 0) { clearInterval(tId); tId = null; tBtn.textContent = '开始'; showToast('⏰ 倒计时结束！', 'error'); }
         }, 1000);
       }
     });
-
     document.getElementById('btnTimerReset').addEventListener('click', () => {
-      stopTimer();
-      timerSec = initTimerSec;
-      timerStatus.textContent = '就绪';
-      updateTimerUI();
+      if (tId) { clearInterval(tId); tId = null; tBtn.textContent = '开始'; }
+      tSec = tInit; tDisp.textContent = formatTime(tSec);
     });
 
-    // ==================== 10. 工具栏、弹窗与快捷键绑定 ====================
-    function setTool(t) {
-      state.tool = t;
-      document.querySelectorAll('.tool-btn').forEach(btn => {
-        const active = btn.dataset.tool === t;
-        btn.classList.toggle('bg-indigo-600', active);
-        btn.classList.toggle('text-white', active);
-        btn.classList.toggle('shadow-xs', active);
-        btn.classList.toggle('text-slate-600', !active);
+    // 右侧主标签切换
+    function setRTab(tab) {
+      state.activeRTab = tab;
+      document.querySelectorAll('.rtab-btn').forEach(b => {
+        const a = b.dataset.rtab === tab;
+        b.classList.toggle('border-indigo-600', a); b.classList.toggle('text-indigo-700', a); b.classList.toggle('bg-white', a);
+        b.classList.toggle('border-transparent', !a); b.classList.toggle('text-slate-500', !a);
       });
-      dom.annoCanvas.classList.toggle('drawing-active', t !== 'pointer');
-      dom.annoCanvas.style.cursor = t === 'pointer' ? 'default' : t === 'text' ? 'text' : 'crosshair';
+      document.querySelectorAll('.rtab-panel').forEach(p => p.classList.toggle('hidden', p.id !== `rtab-${tab}`));
     }
+    document.querySelectorAll('.rtab-btn').forEach(b => b.addEventListener('click', () => setRTab(b.dataset.rtab)));
+    document.querySelectorAll('.sec-tab').forEach(b => b.addEventListener('click', () => setSecTab(b.dataset.sec)));
+    document.querySelectorAll('.wtab-btn').forEach(b => b.addEventListener('click', () => setWTab(b.dataset.wtab)));
 
-    function setColor(hex) {
-      state.color = hex;
-      dom.customColor.value = hex;
-      document.querySelectorAll('.color-dot').forEach(dot => {
-        const active = dot.dataset.color.toLowerCase() === hex.toLowerCase();
-        dot.classList.toggle('ring-slate-400', active);
-        dot.classList.toggle('ring-transparent', !active);
-      });
-    }
+    // 顶部按钮与工具栏绑定
+    document.getElementById('btnModeLookup').addEventListener('click', () => setMode('lookup'));
+    document.getElementById('btnModeAnnotate').addEventListener('click', () => setMode('annotate'));
+    document.getElementById('btnToggleLeft').addEventListener('click', () => dom.leftSidebar.classList.toggle('hidden'));
+    document.getElementById('btnToggleRight').addEventListener('click', () => dom.rightSidebar.classList.toggle('hidden'));
+    document.getElementById('btnCloseBanner').addEventListener('click', () => dom.fallbackBanner.classList.add('hidden'));
+    dom.presetExamSelect.addEventListener('change', e => switchExam(e.target.value));
 
-    document.querySelectorAll('.tool-btn').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
-    document.querySelectorAll('.color-dot').forEach(d => d.addEventListener('click', () => setColor(d.dataset.color)));
-    dom.customColor.addEventListener('input', e => setColor(e.target.value));
-    dom.lineWidthSlider.addEventListener('input', e => {
-      state.lineWidth = Number(e.target.value);
-      dom.lineWidthVal.textContent = state.lineWidth;
-    });
-
-    // 预设切换与本地文件事件
-    dom.presetExamSelect.addEventListener('change', e => loadPresetExam(e.target.value));
-    dom.pdfFileInput.addEventListener('change', e => { if (e.target.files[0]) handleLocalPdf(e.target.files[0]); e.target.value = ''; });
-    dom.audioFileInput.addEventListener('change', e => { if (e.target.files[0]) handleLocalAudio(e.target.files[0]); e.target.value = ''; });
-    document.getElementById('btnCloseBanner').addEventListener('click', hideMissingBanner);
-
-    // 拖拽支持（同时识别 PDF 和音频）
-    ['dragenter', 'dragover'].forEach(ev => {
-      window.addEventListener(ev, e => { e.preventDefault(); dom.dropOverlay.classList.remove('hidden'); });
-    });
-    ['dragleave', 'drop'].forEach(ev => {
-      window.addEventListener(ev, e => { e.preventDefault(); dom.dropOverlay.classList.add('hidden'); });
-    });
-    window.addEventListener('drop', e => {
-      const files = Array.from(e.dataTransfer.files || []);
-      for (const f of files) {
-        const name = f.name.toLowerCase();
-        if (name.endsWith('.pdf')) handleLocalPdf(f);
-        else if (name.endsWith('.mp3') || name.endsWith('.wav') || name.endsWith('.m4a') || f.type.startsWith('audio/')) handleLocalAudio(f);
-      }
-    });
-
-    // 翻页与缩放
     document.getElementById('btnPrevPage').addEventListener('click', () => renderPage(state.currentPage - 1));
     document.getElementById('btnNextPage').addEventListener('click', () => renderPage(state.currentPage + 1));
     dom.pageInput.addEventListener('change', e => renderPage(Number(e.target.value) || 1));
-    document.getElementById('btnZoomIn').addEventListener('click', () => { state.scale = Math.min(2.8, +(state.scale + 0.15).toFixed(2)); renderPage(state.currentPage); });
-    document.getElementById('btnZoomOut').addEventListener('click', () => { state.scale = Math.max(0.4, +(state.scale - 0.15).toFixed(2)); renderPage(state.currentPage); });
+    document.getElementById('btnZoomIn').addEventListener('click', () => { state.scale = Math.min(2.6, +(state.scale + 0.15).toFixed(2)); renderPage(state.currentPage); });
+    document.getElementById('btnZoomOut').addEventListener('click', () => { state.scale = Math.max(0.45, +(state.scale - 0.15).toFixed(2)); renderPage(state.currentPage); });
     document.getElementById('btnFitWidth').addEventListener('click', fitWidth);
+    document.getElementById('btnZoom100').addEventListener('click', () => { state.scale = 1.0; renderPage(state.currentPage); });
 
-    // 撤销与重做
+    // 标注工具绑定
+    function setTool(t) {
+      state.tool = t;
+      document.querySelectorAll('.tool-btn').forEach(b => {
+        const a = b.dataset.tool === t;
+        b.classList.toggle('bg-indigo-600', a); b.classList.toggle('text-white', a); b.classList.toggle('text-slate-700', !a);
+      });
+    }
+    document.querySelectorAll('.tool-btn').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+    document.querySelectorAll('.color-dot').forEach(d => d.addEventListener('click', () => {
+      state.color = d.dataset.color; document.getElementById('customColor').value = state.color;
+    }));
+    document.getElementById('customColor').addEventListener('input', e => { state.color = e.target.value; });
+    document.getElementById('lineWidthSlider').addEventListener('input', e => { state.lineWidth = Number(e.target.value); document.getElementById('lineWidthVal').textContent = state.lineWidth; });
+
     function undo() {
-      const p = state.currentPage;
-      if (!state.undoStack[p] || !state.undoStack[p].length) return;
-      if (!state.redoStack[p]) state.redoStack[p] = [];
-      state.redoStack[p].push(JSON.parse(JSON.stringify(getPageAnnotations(p))));
-      state.annotations[p] = state.undoStack[p].pop();
-      redrawAnnotations();
-      updateHistoryButtons();
-      scheduleAutoSave();
+      const k = `${state.examId}_${state.currentPage}`;
+      if (!state.undoStack[k]?.length) return;
+      if (!state.redoStack[k]) state.redoStack[k] = [];
+      state.redoStack[k].push(JSON.parse(JSON.stringify(getPageAnnos())));
+      getExamData().annotations[state.currentPage] = state.undoStack[k].pop();
+      redrawAnnotations(); updateHistoryButtons(); saveAllToStorage();
     }
     function redo() {
-      const p = state.currentPage;
-      if (!state.redoStack[p] || !state.redoStack[p].length) return;
-      state.undoStack[p].push(JSON.parse(JSON.stringify(getPageAnnotations(p))));
-      state.annotations[p] = state.redoStack[p].pop();
-      redrawAnnotations();
-      updateHistoryButtons();
-      scheduleAutoSave();
+      const k = `${state.examId}_${state.currentPage}`;
+      if (!state.redoStack[k]?.length) return;
+      state.undoStack[k].push(JSON.parse(JSON.stringify(getPageAnnos())));
+      getExamData().annotations[state.currentPage] = state.redoStack[k].pop();
+      redrawAnnotations(); updateHistoryButtons(); saveAllToStorage();
     }
-    dom.btnUndo.addEventListener('click', undo);
-    dom.btnRedo.addEventListener('click', redo);
-
+    document.getElementById('btnUndo').addEventListener('click', undo);
+    document.getElementById('btnRedo').addEventListener('click', redo);
     window.addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
     });
 
-    // 文字批注弹窗
-    function openTextModal(pos, existing) {
-      state.pendingTextPos = pos;
-      state.editingTextId = existing ? existing.id : null;
-      dom.textModalTitle.textContent = existing ? '编辑文字批注' : '添加文字批注';
-      dom.textModalInput.value = existing ? existing.text : '';
-      dom.btnTextDelete.classList.toggle('hidden', !existing);
-      dom.textModal.classList.remove('hidden');
-      setTimeout(() => dom.textModalInput.focus(), 50);
-    }
-    function closeTextModal() { dom.textModal.classList.add('hidden'); }
-    document.getElementById('btnTextCancel').addEventListener('click', closeTextModal);
-    document.getElementById('btnTextSave').addEventListener('click', () => {
-      const txt = dom.textModalInput.value.trim();
-      if (!txt) { closeTextModal(); return; }
-      pushUndoSnapshot();
-      const list = getPageAnnotations();
-      if (state.editingTextId) {
-        const it = list.find(a => a.id === state.editingTextId);
-        if (it) it.text = txt;
-      } else {
-        list.push({ id: Date.now() + Math.random(), type: 'text', color: state.color, x: state.pendingTextPos.x, y: state.pendingTextPos.y, text: txt });
-      }
-      redrawAnnotations();
-      scheduleAutoSave();
-      closeTextModal();
-    });
-    dom.btnTextDelete.addEventListener('click', () => {
-      pushUndoSnapshot();
-      const list = getPageAnnotations();
-      const idx = list.findIndex(a => a.id === state.editingTextId);
-      if (idx !== -1) list.splice(idx, 1);
-      redrawAnnotations();
-      scheduleAutoSave();
-      closeTextModal();
-    });
-
-    // 清空当前页
     document.getElementById('btnClearPage').addEventListener('click', () => {
-      if (!getPageAnnotations().length) { showToast('当前页暂无标注'); return; }
-      dom.confirmModal.classList.remove('hidden');
-    });
-    document.getElementById('btnConfirmCancel').addEventListener('click', () => dom.confirmModal.classList.add('hidden'));
-    document.getElementById('btnConfirmOk').addEventListener('click', () => {
-      pushUndoSnapshot();
-      state.annotations[state.currentPage] = [];
-      redrawAnnotations();
-      scheduleAutoSave();
-      dom.confirmModal.classList.add('hidden');
-      showToast('已清空当前页标注');
+      openConfirm('清空本页标注？', '清空后仍可通过 Ctrl+Z 撤销。', () => {
+        pushUndo(); getExamData().annotations[state.currentPage] = []; redrawAnnotations(); saveAllToStorage();
+      });
     });
 
-    // 导出当前页 PNG
     document.getElementById('btnExportPng').addEventListener('click', () => {
       const out = document.createElement('canvas');
-      out.width = dom.pdfCanvas.width;
-      out.height = dom.pdfCanvas.height;
+      out.width = dom.annoCanvas.width; out.height = dom.annoCanvas.height;
       const ctx = out.getContext('2d');
-      ctx.drawImage(dom.pdfCanvas, 0, 0);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, out.width, out.height);
+      if (!state.isDemoMode) ctx.drawImage(dom.pdfCanvas, 0, 0);
       ctx.drawImage(dom.annoCanvas, 0, 0);
       const a = document.createElement('a');
-      a.download = `${state.docKey}_第${state.currentPage}页.png`;
-      a.href = out.toDataURL('image/png');
-      a.click();
-      showToast('已导出带标注 PNG', 'success');
+      a.download = `${state.examId}_P${state.currentPage}.png`;
+      a.href = out.toDataURL('image/png'); a.click();
     });
 
-    // JSON 备份导出/导入
-    document.getElementById('btnBackupMenu').addEventListener('click', () => dom.backupModal.classList.remove('hidden'));
-    document.getElementById('btnBackupClose').addEventListener('click', () => dom.backupModal.classList.add('hidden'));
-    document.getElementById('btnExportJson').addEventListener('click', () => {
-      const data = { docKey: state.docKey, annotations: state.annotations, answers: state.answers, notes: dom.notesArea.value };
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.download = `cet4_backup_${state.docKey}.json`;
-      a.href = URL.createObjectURL(blob);
-      a.click();
-      dom.backupModal.classList.add('hidden');
-      showToast('已导出 JSON 备份', 'success');
-    });
-    document.getElementById('jsonImportInput').addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        const parsed = JSON.parse(await file.text());
-        if (parsed.annotations) state.annotations = parsed.annotations;
-        if (parsed.answers) state.answers = parsed.answers;
-        if (typeof parsed.notes === 'string') dom.notesArea.value = parsed.notes;
-        redrawAnnotations();
-        renderAnswerSheet();
-        scheduleAutoSave();
-        dom.backupModal.classList.add('hidden');
-        showToast('备份导入成功！', 'success');
-      } catch (err) {
-        showToast('JSON 备份格式无效', 'error');
+    // 弹窗事件
+    document.getElementById('btnTextCancel').addEventListener('click', () => document.getElementById('textModal').classList.add('hidden'));
+    document.getElementById('btnTextSave').addEventListener('click', () => {
+      const txt = document.getElementById('textModalInput').value.trim();
+      if (txt && state.pendingTextPos) {
+        pushUndo();
+        getPageAnnos().push({ type: 'text', color: state.color, x: state.pendingTextPos.x, y: state.pendingTextPos.y, text: txt });
+        redrawAnnotations(); saveAllToStorage();
       }
+      document.getElementById('textModal').classList.add('hidden');
+    });
+    document.getElementById('btnConfirmCancel').addEventListener('click', () => document.getElementById('confirmModal').classList.add('hidden'));
+    document.getElementById('btnConfirmOk').addEventListener('click', () => {
+      document.getElementById('confirmModal').classList.add('hidden');
+      if (state.confirmCallback) state.confirmCallback();
+    });
+
+    // 本地上传与拖拽
+    dom.pdfFileInput.addEventListener('change', async e => {
+      const f = e.target.files[0];
+      if (f) { dom.fallbackBanner.classList.add('hidden'); await openPdfBuffer(await f.arrayBuffer(), f.name); }
       e.target.value = '';
     });
+    dom.audioFileInput.addEventListener('change', e => {
+      const f = e.target.files[0];
+      if (f) { resetABLoop(); loadAudioSource(URL.createObjectURL(f), f.name, false); showToast(`已加载本地音频：${f.name}`, 'success'); }
+      e.target.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(ev => window.addEventListener(ev, e => { e.preventDefault(); dom.dropOverlay.classList.remove('hidden'); }));
+    ['dragleave', 'drop'].forEach(ev => window.addEventListener(ev, e => { e.preventDefault(); dom.dropOverlay.classList.add('hidden'); }));
+    window.addEventListener('drop', async e => {
+      for (const f of Array.from(e.dataTransfer.files || [])) {
+        if (f.name.toLowerCase().endsWith('.pdf')) { dom.fallbackBanner.classList.add('hidden'); await openPdfBuffer(await f.arrayBuffer(), f.name); }
+        else if (f.type.startsWith('audio/') || /\.(mp3|wav|m4a)$/i.test(f.name)) { resetABLoop(); loadAudioSource(URL.createObjectURL(f), f.name, false); }
+      }
+    });
 
-    // 侧边栏折叠
-    document.getElementById('btnToggleLeft').addEventListener('click', () => dom.leftSidebar.classList.toggle('hidden'));
-    document.getElementById('btnToggleRight').addEventListener('click', () => dom.rightSidebar.classList.toggle('hidden'));
-
-    // ==================== 11. 启动初始化 ====================
-    initPresetDropdown();
+    // ==================== 13. 启动初始化 ====================
+    dom.presetExamSelect.innerHTML = PRESET_EXAMS.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+    loadAllFromStorage();
+    setMode('lookup');
     setTool('pen');
-    setColor('#ef4444');
-    setActiveTab('reading');
-    loadPresetExam('demo');
+    setRTab('sheet');
+    setSecTab('reading');
+    setWTab('writing');
+    renderHistoryList();
+    switchExam('2026-06-1');
   </script>
 </body>
 </html>
