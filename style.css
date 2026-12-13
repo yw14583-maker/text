@@ -123,7 +123,7 @@ section h4 {
 }
 section h4 b { color: var(--amber-deep); font-weight: 600; }
 
-.page-nav { display: flex; justify-content: center; margin: 14px 0 0; }
+.page-nav { display: flex; justify-content: center; gap: 12px; margin: 14px 0 0; flex-wrap: wrap; }
 .page-nav .nav-link {
     display: inline-block;
     padding: 8px 18px;
