@@ -3,45 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>UNIT-16 // 大学英语3 口语考试模拟仪</title>
+  <title>VOICE DECK // CET-3 大学英语3 口语模拟仪</title>
   <style>
     /* =====================================================================
-       INDUSTRIAL DESIGN SYSTEM (Braun / Teenage Engineering Inspired)
+       INDUSTRIAL DESIGN TOKENS (Braun / Teenage Engineering TP-7 & OP-1)
        ===================================================================== */
     :root {
-      --chassis-bg: #E6E6E1;
-      --chassis-grain: radial-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 0);
-      --plate-bg: #F2F2EE;
-      --plate-recess: #DCDCD6;
-      --hairline: #CECEC7;
-      --hairline-dark: #B7B7AF;
+      --chassis: #E8E7E2;
+      --panel: #F2F1EC;
+      --recess: #DCDAD3;
+      --hairline: #D2D0C8;
+      --hairline-strong: #BCB9AF;
+      --specular: rgba(255, 255, 255, 0.85);
 
-      --oled-bg: #121417;
-      --oled-panel: #1A1D22;
-      --oled-border: #2A2F37;
-      --oled-white: #F5F6F7;
-      --oled-silver: #8D939B;
-      --oled-dim: #4E545E;
+      --oled-bg: #111316;
+      --oled-surface: #181B20;
+      --oled-border: #262A32;
+      --oled-white: #F4F5F0;
+      --oled-slate: #7E848E;
+      --oled-dim: #444A54;
 
-      --safety-orange: #FF4F00;
-      --safety-orange-hover: #E84700;
-      --safety-orange-glow: rgba(255, 79, 0, 0.45);
-      --amber: #F59E0B;
-      --amber-glow: rgba(245, 158, 11, 0.45);
-      --emerald: #10B981;
-      --emerald-glow: rgba(16, 185, 129, 0.45);
+      --orange: #FF4F00;
+      --orange-deep: #D94300;
+      --orange-glow: rgba(255, 79, 0, 0.45);
+      --amber: #FFB020;
+      --amber-glow: rgba(255, 176, 32, 0.45);
+      --emerald: #19C37D;
+      --emerald-glow: rgba(25, 195, 125, 0.45);
       --crimson: #FF3B30;
       --crimson-glow: rgba(255, 59, 48, 0.5);
 
-      --ink-primary: #181A1C;
-      --ink-secondary: #5B6066;
-      --ink-silkscreen: #71767C;
+      --ink: #17191C;
+      --ink-muted: #5C6168;
+      --ink-micro: #767A80;
 
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Hiragino Sans GB", sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --header-h: 52px;
+      --dock-h: 64px;
     }
 
     * {
@@ -54,117 +56,129 @@
       padding: 0;
       width: 100%;
       min-height: 100dvh;
-      background-color: var(--chassis-bg);
-      background-image: var(--chassis-grain);
+      background-color: var(--chassis);
+      background-image:
+        radial-gradient(rgba(0, 0, 0, 0.032) 1px, transparent 0),
+        radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 0);
       background-size: 4px 4px;
-      color: var(--ink-primary);
+      background-position: 0 0, 2px 2px;
+      color: var(--ink);
       font-family: var(--font-sans);
       overflow-x: hidden;
       touch-action: manipulation;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* App Shell */
+    button, input, textarea {
+      font-family: inherit;
+    }
+
+    /* =====================================================================
+       APP SHELL & ZERO-SCROLL MOBILE DECK GEOMETRY
+       ===================================================================== */
     .app-shell {
       display: flex;
       flex-direction: column;
       min-height: 100dvh;
-      max-width: 1180px;
+      width: 100%;
+      max-width: 1100px;
       margin: 0 auto;
       padding-top: var(--safe-top);
-      padding-bottom: calc(74px + var(--safe-bottom));
     }
 
     /* =====================================================================
-       TOP HARDWARE HEADER BAR
+       COMPACT HARDWARE HEADER
        ===================================================================== */
     .hw-header {
       position: sticky;
       top: 0;
       z-index: 30;
+      height: var(--header-h);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
-      background: rgba(230, 230, 225, 0.94);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      gap: 8px;
+      padding: 0 14px;
+      background: rgba(232, 231, 226, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--hairline);
+      flex-shrink: 0;
     }
 
-    .brand-group {
+    .brand-unit {
       display: flex;
       align-items: center;
       gap: 10px;
       min-width: 0;
     }
 
-    /* Braun-style speaker grille dot matrix */
-    .speaker-grille {
+    /* Authentic Braun-style recessed speaker grille */
+    .braun-grille {
       display: grid;
       grid-template-columns: repeat(4, 3px);
       grid-template-rows: repeat(3, 3px);
       gap: 3px;
       padding: 5px;
-      background: var(--plate-recess);
+      background: var(--recess);
       border-radius: 6px;
-      border: 1px solid var(--hairline-dark);
-      box-shadow: inset 0 1px 2px rgba(0,0,0,0.12);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14), 0 1px 0 var(--specular);
       flex-shrink: 0;
     }
-
-    .speaker-grille span {
+    .braun-grille span {
       width: 3px;
       height: 3px;
       border-radius: 50%;
-      background: #484C52;
-      box-shadow: inset 0 0.5px 1px rgba(0,0,0,0.6);
+      background: #42464D;
+      box-shadow: inset 0 0.5px 1px rgba(0, 0, 0, 0.7);
     }
 
-    .brand-text {
+    .brand-engraving {
       display: flex;
       flex-direction: column;
+      line-height: 1.15;
       min-width: 0;
     }
 
-    .silkscreen-title {
+    .brand-model {
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.08em;
-      color: var(--ink-primary);
+      color: var(--ink);
       white-space: nowrap;
     }
 
-    .silkscreen-sub {
-      font-size: 11px;
-      color: var(--ink-silkscreen);
+    .brand-sub {
+      font-size: 10px;
+      color: var(--ink-micro);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .header-actions {
+    .header-tools {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
-    .mini-stat-pill {
+    .mastery-pill {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 5px 8px;
-      background: var(--plate-bg);
+      height: 32px;
+      padding: 0 9px;
+      background: var(--panel);
       border: 1px solid var(--hairline);
-      border-radius: 6px;
+      border-radius: 7px;
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
-      color: var(--ink-primary);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
+      color: var(--ink);
+      box-shadow: inset 0 1px 0 var(--specular);
     }
 
     /* =====================================================================
@@ -174,40 +188,26 @@
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: #9CA3AF;
-      box-shadow: inset 0 1px 2px rgba(0,0,0,0.35);
+      background: #9FA4AC;
+      box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.4);
       flex-shrink: 0;
-      transition: background 0.2s, box-shadow 0.2s;
+      transition: background 0.18s, box-shadow 0.18s;
     }
-    .led.emerald {
-      background: var(--emerald);
-      box-shadow: 0 0 6px var(--emerald-glow), inset 0 1px 1px rgba(255,255,255,0.5);
-    }
-    .led.amber {
-      background: var(--amber);
-      box-shadow: 0 0 6px var(--amber-glow), inset 0 1px 1px rgba(255,255,255,0.5);
-    }
-    .led.orange {
-      background: var(--safety-orange);
-      box-shadow: 0 0 7px var(--safety-orange-glow), inset 0 1px 1px rgba(255,255,255,0.5);
-    }
-    .led.crimson {
-      background: var(--crimson);
-      box-shadow: 0 0 8px var(--crimson-glow), inset 0 1px 1px rgba(255,255,255,0.5);
-    }
-    .led.pulse {
-      animation: ledPulse 1s ease-in-out infinite;
-    }
+    .led.emerald { background: var(--emerald); box-shadow: 0 0 6px var(--emerald-glow), inset 0 1px 1px rgba(255,255,255,0.5); }
+    .led.amber   { background: var(--amber);   box-shadow: 0 0 6px var(--amber-glow),   inset 0 1px 1px rgba(255,255,255,0.5); }
+    .led.orange  { background: var(--orange);  box-shadow: 0 0 8px var(--orange-glow),  inset 0 1px 1px rgba(255,255,255,0.5); }
+    .led.crimson { background: var(--crimson); box-shadow: 0 0 8px var(--crimson-glow), inset 0 1px 1px rgba(255,255,255,0.5); }
+    .led.pulse   { animation: ledPulse 1s ease-in-out infinite; }
 
     @keyframes ledPulse {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(0.9); }
+      50% { opacity: 0.35; transform: scale(0.88); }
     }
 
     /* =====================================================================
-       TACTILE HARDWARE BUTTONS
+       TACTILE HARDWARE KEYCAPS
        ===================================================================== */
-    .hw-btn {
+    .keycap {
       position: relative;
       display: inline-flex;
       align-items: center;
@@ -216,223 +216,192 @@
       min-height: 44px;
       padding: 0 14px;
       border-radius: 10px;
-      border: 1px solid #C6C6BE;
-      background: linear-gradient(180deg, #F8F8F5 0%, #EAEAE4 100%);
-      color: var(--ink-primary);
-      font-family: var(--font-sans);
+      border: 1px solid #C6C4BC;
+      background: linear-gradient(180deg, #F8F7F3 0%, #EAE8E1 100%);
+      color: var(--ink);
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       user-select: none;
       box-shadow:
-        0 2px 0 #BDBDB4,
-        0 3px 6px rgba(0, 0, 0, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        0 2px 0 #BCBAB0,
+        0 3px 6px rgba(0, 0, 0, 0.07),
+        inset 0 1px 0 rgba(255, 255, 255, 0.92);
       transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.15s ease;
     }
 
-    .hw-btn:active, .hw-btn.pressed {
+    .keycap:active, .keycap.is-pressed {
       transform: translateY(2px);
       box-shadow:
-        0 0 0 #BDBDB4,
+        0 0 0 #BCBAB0,
         0 1px 2px rgba(0, 0, 0, 0.08),
-        inset 0 1px 2px rgba(0, 0, 0, 0.08);
+        inset 0 1px 2px rgba(0, 0, 0, 0.1);
     }
 
-    .hw-btn-orange {
-      border-color: #D94200;
-      background: linear-gradient(180deg, #FF5E14 0%, #FF4F00 100%);
+    .keycap-sm {
+      min-height: 32px;
+      min-width: 34px;
+      padding: 0 8px;
+      border-radius: 7px;
+      font-size: 11px;
+    }
+
+    .keycap-charcoal {
+      border-color: #16181C;
+      background: linear-gradient(180deg, #32363E 0%, #1F2228 100%);
+      color: #F4F5F0;
+      box-shadow:
+        0 2px 0 #0E1013,
+        0 3px 8px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .keycap-charcoal:active {
+      box-shadow: 0 0 0 #0E1013, 0 1px 2px rgba(0,0,0,0.2), inset 0 1px 3px rgba(0,0,0,0.4);
+    }
+
+    .keycap-orange {
+      border-color: var(--orange-deep);
+      background: linear-gradient(180deg, #FF621A 0%, #FF4F00 100%);
       color: #FFFFFF;
       box-shadow:
         0 2px 0 #B83800,
-        0 4px 10px rgba(255, 79, 0, 0.28),
+        0 4px 12px rgba(255, 79, 0, 0.3),
         inset 0 1px 0 rgba(255, 255, 255, 0.35);
     }
+    .keycap-orange:active {
+      box-shadow: 0 0 0 #B83800, 0 1px 3px rgba(255, 79, 0, 0.25), inset 0 1px 3px rgba(0,0,0,0.2);
+    }
 
-    .hw-btn-orange:active {
+    .keycap-stop {
+      border-color: #C4251D;
+      background: linear-gradient(180deg, #FF5147 0%, #E02E24 100%);
+      color: #FFFFFF;
       box-shadow:
-        0 0 0 #B83800,
-        0 1px 3px rgba(255, 79, 0, 0.25),
-        inset 0 1px 3px rgba(0, 0, 0, 0.2);
+        0 2px 0 #9E1C15,
+        0 4px 12px rgba(224, 46, 36, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
     }
 
-    .hw-btn-dark {
-      border-color: #111316;
-      background: linear-gradient(180deg, #2D3138 0%, #1C1F24 100%);
-      color: #F5F6F7;
-      box-shadow:
-        0 2px 0 #0C0E11,
-        0 3px 8px rgba(0, 0, 0, 0.22),
-        inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    }
-
-    .hw-btn-dark:active {
-      box-shadow:
-        0 0 0 #0C0E11,
-        0 1px 2px rgba(0, 0, 0, 0.2),
-        inset 0 1px 2px rgba(0, 0, 0, 0.35);
-    }
-
-    .hw-btn-icon {
-      min-width: 38px;
-      min-height: 36px;
-      padding: 0 9px;
-      border-radius: 8px;
-    }
-
-    .hw-btn .mono-tag {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.06em;
-      opacity: 0.72;
-    }
-
-    /* =====================================================================
-       MAIN WORKSPACE GRID (Mobile Single Tab / Desktop 2-Col Console)
-       ===================================================================== */
-    .console-main {
-      flex: 1;
-      padding: 12px 14px 18px;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 14px;
-      align-items: start;
-    }
-
-    .panel-view {
-      display: none;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .panel-view.active {
-      display: flex;
-    }
-
-    /* Raised Hardware Module Plate */
-    .module-plate {
-      background: var(--plate-bg);
-      border: 1px solid var(--hairline);
-      border-radius: 14px;
-      padding: 12px;
-      box-shadow:
-        0 1px 2px rgba(0,0,0,0.04),
-        inset 0 1px 0 rgba(255,255,255,0.85);
-    }
-
-    .module-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
-
-    .silk-label {
+    .mono-micro {
       font-family: var(--font-mono);
       font-size: 10px;
       font-weight: 700;
-      letter-spacing: 0.09em;
-      color: var(--ink-silkscreen);
+      letter-spacing: 0.08em;
       text-transform: uppercase;
     }
 
     /* =====================================================================
-       DARK OPTICAL OLED DISPLAY SCREEN
+       WORKSPACE CONTAINER
+       ===================================================================== */
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 10px 12px calc(var(--dock-h) + var(--safe-bottom) + 10px);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Zero-Scroll Mobile Deck Layout */
+    #viewDeck.active {
+      min-height: calc(100dvh - var(--header-h) - var(--dock-h) - var(--safe-top) - var(--safe-bottom) - 20px);
+      justify-content: space-between;
+    }
+
+    .deck-top-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    /* =====================================================================
+       RECESSED OLED TELEMETRY DISPLAY
        ===================================================================== */
     .oled-bezel {
-      background: #0A0B0D;
-      padding: 6px;
-      border-radius: 16px;
-      border: 1px solid #C2C2BA;
+      background: #090A0C;
+      padding: 5px;
+      border-radius: 15px;
+      border: 1px solid #C4C2BA;
       box-shadow:
-        inset 0 2px 6px rgba(0,0,0,0.7),
-        0 1px 0 rgba(255,255,255,0.8);
+        inset 0 2px 6px rgba(0, 0, 0, 0.8),
+        0 1px 0 var(--specular);
     }
 
     .oled-screen {
+      position: relative;
       background: var(--oled-bg);
       border: 1px solid var(--oled-border);
-      border-radius: 11px;
-      padding: 14px;
+      border-radius: 10px;
+      padding: 11px 13px;
       color: var(--oled-white);
-      position: relative;
       overflow: hidden;
     }
 
-    /* Subtle optical scanline sheen */
     .oled-screen::after {
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 28%, transparent 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,0.035) 0%, transparent 32%);
       pointer-events: none;
     }
 
-    .oled-top-bar {
+    .oled-row-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid #22262D;
-      font-family: var(--font-mono);
-      font-size: 11px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #1E2229;
     }
 
-    .oled-ch-badge {
+    .oled-q-idx {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      color: var(--oled-white);
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.06em;
     }
 
-    .oled-status-pill {
+    .oled-badges {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: #1F232A;
-      color: var(--oled-silver);
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
+      gap: 6px;
     }
 
-    /* Question Prompt inside OLED */
-    .oled-prompt-box {
-      padding: 14px 0 12px;
-      min-height: 92px;
+    .oled-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #1C2027;
+      color: var(--oled-slate);
+    }
+    .oled-chip.on-air { background: rgba(255, 79, 0, 0.22); color: #FF8247; }
+    .oled-chip.prep   { background: rgba(255, 176, 32, 0.2); color: var(--amber); }
+    .oled-chip.done   { background: rgba(25, 195, 125, 0.2); color: var(--emerald); }
+
+    /* Center Timer + 3-Segment Pacing Bar */
+    .oled-center {
       display: flex;
       align-items: center;
-    }
-
-    .oled-prompt-text {
-      margin: 0;
-      font-size: 17px;
-      line-height: 1.42;
-      font-weight: 600;
-      color: var(--oled-white);
-      letter-spacing: -0.01em;
-    }
-
-    .oled-prompt-text.rolling {
-      color: #FF7A3D;
-      opacity: 0.85;
-    }
-
-    /* Chronometer Readout Row */
-    .oled-chrono-row {
-      display: flex;
-      align-items: flex-end;
       justify-content: space-between;
-      gap: 10px;
-      padding-top: 10px;
-      border-top: 1px solid #22262D;
+      gap: 12px;
+      padding: 10px 0 8px;
     }
 
-    .chrono-digits {
+    .oled-timer {
       font-family: var(--font-mono);
       font-size: 46px;
       line-height: 0.95;
@@ -442,448 +411,478 @@
       color: var(--oled-white);
       transition: color 0.2s;
     }
+    .oled-timer.prep { color: var(--amber); }
+    .oled-timer.warn { color: var(--crimson); }
+    .oled-timer.done { color: var(--emerald); }
 
-    .chrono-digits.phase-prep { color: var(--amber); }
-    .chrono-digits.phase-warn { color: var(--crimson); }
-    .chrono-digits.phase-done { color: var(--emerald); }
-
-    .chrono-meta {
+    .oled-phase-stack {
+      flex: 1;
       display: flex;
       flex-direction: column;
-      align-items: flex-end;
       gap: 6px;
-      flex: 1;
       min-width: 0;
     }
 
-    .chrono-mode-text {
+    .oled-phase-caption {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      color: var(--safety-orange);
-      text-align: right;
+      font-size: 10px;
+      color: var(--oled-slate);
     }
 
-    /* Live Segmented LED Level Meter */
-    .vu-meter-wrap {
+    /* 3-Segment Visual Progress Bar (15s | 30s | 15s -> 1fr 2fr 1fr) */
+    .tri-bar {
+      display: grid;
+      grid-template-columns: 1fr 2fr 1fr;
+      gap: 4px;
+      height: 8px;
+    }
+
+    .tri-seg {
+      position: relative;
+      background: #20242C;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .tri-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: var(--orange);
+      border-radius: 3px;
+      transition: width 0.25s linear, background 0.2s;
+    }
+    .tri-seg.prep-mode .tri-fill { background: var(--amber); }
+    .tri-seg.warn-mode .tri-fill { background: var(--crimson); }
+    .tri-seg.done-mode .tri-fill { background: var(--emerald); }
+
+    .tri-labels {
+      display: grid;
+      grid-template-columns: 1fr 2fr 1fr;
+      gap: 4px;
+      font-size: 9px;
+      font-family: var(--font-mono);
+      color: var(--oled-dim);
+      text-align: center;
+    }
+    .tri-labels span.active { color: var(--oled-white); font-weight: 700; }
+    .tri-labels span.warn   { color: #FF8A80; font-weight: 700; }
+
+    /* Bottom 16-Bar LED Audio Level Meter */
+    .oled-vu-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #1E2229;
     }
 
-    .vu-label {
+    .vu-tag {
       font-family: var(--font-mono);
       font-size: 9px;
-      color: var(--oled-dim);
       letter-spacing: 0.08em;
+      color: var(--oled-dim);
+      flex-shrink: 0;
     }
 
-    .vu-bars {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      height: 12px;
-    }
-
-    .vu-seg {
-      width: 5px;
-      height: 10px;
-      border-radius: 1.5px;
-      background: #232830;
-      transition: background 0.05s;
-    }
-    .vu-seg.on-green { background: var(--emerald); box-shadow: 0 0 5px var(--emerald-glow); }
-    .vu-seg.on-amber { background: var(--amber); box-shadow: 0 0 5px var(--amber-glow); }
-    .vu-seg.on-red { background: var(--crimson); box-shadow: 0 0 6px var(--crimson-glow); }
-
-    /* Segmented 3-Zone LED Progress Bar */
-    .phase-bar-wrap {
-      margin-top: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .led-progress-track {
+    .vu-grid {
+      flex: 1;
       display: grid;
-      grid-template-columns: repeat(24, 1fr);
+      grid-template-columns: repeat(16, 1fr);
       gap: 3px;
       height: 8px;
     }
 
-    .led-seg {
+    .vu-bar {
       border-radius: 1.5px;
-      background: #222730;
-      transition: background 0.15s, box-shadow 0.15s;
+      background: #1F242C;
+      transition: background 0.06s, box-shadow 0.06s;
     }
-    .led-seg.lit-orange {
-      background: var(--safety-orange);
-      box-shadow: 0 0 6px rgba(255, 79, 0, 0.55);
-    }
-    .led-seg.lit-amber {
-      background: var(--amber);
-      box-shadow: 0 0 6px rgba(245, 158, 11, 0.5);
-    }
-    .led-seg.lit-crimson {
-      background: var(--crimson);
-      box-shadow: 0 0 6px rgba(255, 59, 48, 0.6);
-    }
-    .led-seg.lit-emerald {
-      background: var(--emerald);
-      box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
-    }
-
-    .phase-labels {
-      display: grid;
-      grid-template-columns: 1fr 2fr 1fr;
-      gap: 4px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--oled-dim);
-    }
-
-    .phase-lbl {
-      padding: 2px 4px;
-      border-radius: 3px;
-      text-align: center;
-      transition: color 0.2s, background 0.2s;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .phase-lbl.active {
-      color: var(--oled-white);
-      background: #232830;
-    }
-    .phase-lbl.active-warn {
-      color: #FFD1CC;
-      background: rgba(255, 59, 48, 0.28);
-    }
+    .vu-bar.idle-pulse { background: #2B313C; }
+    .vu-bar.g { background: var(--emerald); box-shadow: 0 0 5px var(--emerald-glow); }
+    .vu-bar.a { background: var(--amber);   box-shadow: 0 0 5px var(--amber-glow); }
+    .vu-bar.r { background: var(--crimson); box-shadow: 0 0 6px var(--crimson-glow); }
 
     /* =====================================================================
-       THUMB-ZONE HARDWARE CONTROL DECK
+       FOCUSED PROMPT CARD
        ===================================================================== */
-    .control-row-top {
+    .prompt-card {
+      background: var(--panel);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 13px 14px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04), inset 0 1px 0 var(--specular);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .prompt-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
     }
 
-    /* Tactile Segmented Selector (0s / 15s / 30s) */
-    .seg-switch {
+    .prompt-meta {
       display: inline-flex;
-      background: var(--plate-recess);
-      padding: 3px;
-      border-radius: 9px;
-      border: 1px solid var(--hairline-dark);
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink-micro);
+      letter-spacing: 0.06em;
+    }
+
+    .prompt-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .util-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 6px;
+      border: 1px solid var(--hairline-strong);
+      background: #FAF9F5;
+      color: var(--ink-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .util-pill:active { transform: translateY(1px); }
+    .util-pill.active {
+      border-color: var(--orange);
+      color: var(--orange);
+      background: #FFF4EE;
+    }
+
+    .prompt-en {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.45;
+      font-weight: 600;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+      transition: opacity 0.12s, color 0.12s;
+    }
+    .prompt-en.rolling {
+      color: var(--orange);
+      opacity: 0.78;
+    }
+
+    .prompt-zh {
+      display: none;
+      margin: 0;
+      padding-top: 7px;
+      border-top: 1px dashed var(--hairline);
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+    }
+    .prompt-zh.show { display: block; }
+
+    /* =====================================================================
+       CONDITIONAL POST-TAKE AUDIO & ACTION STRIP
+       ===================================================================== */
+    .post-strip {
+      display: none;
+      background: var(--panel);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 12px;
+      padding: 9px 11px;
+      box-shadow: inset 0 1px 0 var(--specular);
+      flex-direction: column;
+      gap: 8px;
+    }
+    .post-strip.show { display: flex; }
+
+    .audio-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .play-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid #16181C;
+      background: #1E2127;
+      color: #F4F5F0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .audio-scrub-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .audio-scrub {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--recess);
+      outline: none;
+      cursor: pointer;
+    }
+    .audio-scrub::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      background: var(--orange);
+      border: 1px solid var(--orange-deep);
+    }
+
+    .audio-time {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--ink-micro);
+    }
+
+    .post-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .rec-notice {
+      display: none;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #FFF3E0;
+      border: 1px solid #F5C37A;
+      color: #8A4A00;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .rec-notice.show { display: block; }
+
+    /* =====================================================================
+       THUMB-ZONE TACTILE CONTROL DECK
+       ===================================================================== */
+    .control-deck {
+      background: var(--panel);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 10px 11px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04), inset 0 1px 0 var(--specular);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .micro-switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    /* Segmented Prep Switch */
+    .seg-group {
+      display: inline-flex;
+      background: var(--recess);
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline-strong);
       box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);
     }
 
-    .seg-btn {
-      min-height: 32px;
-      min-width: 44px;
-      padding: 0 10px;
+    .seg-opt {
+      height: 28px;
+      min-width: 34px;
+      padding: 0 7px;
       border: none;
       border-radius: 6px;
       background: transparent;
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
-      color: var(--ink-secondary);
+      color: var(--ink-muted);
       cursor: pointer;
-      transition: all 0.15s;
     }
-
-    .seg-btn.active {
-      background: #FAF9F6;
-      color: var(--ink-primary);
+    .seg-opt.active {
+      background: #FAF9F5;
+      color: var(--ink);
       box-shadow: 0 1px 2px rgba(0,0,0,0.12);
     }
 
-    /* Hardware Toggle Switch */
-    .hw-toggle-label {
+    /* Compact Hardware Toggle Pills */
+    .mini-toggles {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink-secondary);
-      cursor: pointer;
-      user-select: none;
-      min-height: 36px;
-    }
-
-    .hw-toggle-input {
-      appearance: none;
-      -webkit-appearance: none;
-      width: 36px;
-      height: 20px;
-      border-radius: 999px;
-      background: #C9C9C1;
-      border: 1px solid #B2B2A9;
-      position: relative;
-      cursor: pointer;
-      box-shadow: inset 0 1px 3px rgba(0,0,0,0.18);
-      transition: background 0.2s, border-color 0.2s;
-      flex-shrink: 0;
-    }
-
-    .hw-toggle-input::after {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #FFFFFF;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.28);
-      transition: transform 0.18s ease;
-    }
-
-    .hw-toggle-input:checked {
-      background: var(--safety-orange);
-      border-color: #D44000;
-    }
-
-    .hw-toggle-input:checked::after {
-      transform: translateX(16px);
-    }
-
-    /* Primary Keypads */
-    .keypad-primary {
-      display: grid;
-      grid-template-columns: 1fr 1.35fr;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-
-    .keypad-primary .hw-btn {
-      min-height: 52px;
-      font-size: 14px;
-      flex-direction: column;
-      gap: 2px;
-      padding: 6px 10px;
-    }
-
-    .keypad-secondary {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-
-    .keypad-secondary .hw-btn {
-      min-height: 46px;
-      font-size: 12px;
-      padding: 0 8px;
-    }
-
-    /* Compact Audio Playback Strip */
-    .rec-strip {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px dashed var(--hairline-dark);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .rec-strip-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .rec-msg {
-      display: none;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: #FFF4E5;
-      border: 1px solid #F5C28B;
-      color: #8A4B08;
-      font-size: 12px;
-      line-height: 1.4;
-    }
-
-    .audio-wrap {
-      display: none;
-      background: var(--plate-recess);
-      border: 1px solid var(--hairline-dark);
-      border-radius: 10px;
-      padding: 8px;
-    }
-
-    .audio-wrap audio {
-      width: 100%;
-      height: 36px;
-      display: block;
-    }
-
-    /* =====================================================================
-       COLLAPSIBLE 1-MINUTE STRATEGY & EXPRESSIONS DRAWER
-       ===================================================================== */
-    .drawer-content {
-      display: none;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--hairline);
-      flex-direction: column;
-      gap: 10px;
-    }
-    .drawer-content.open {
-      display: flex;
-    }
-
-    .strat-card {
-      background: #FAF9F6;
-      border: 1px solid var(--hairline);
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-
-    .strat-tag {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--safety-orange);
-      letter-spacing: 0.05em;
-      margin-bottom: 4px;
-    }
-
-    .strat-text {
-      margin: 0;
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--ink-primary);
-    }
-
-    .strat-list {
-      margin: 0;
-      padding-left: 16px;
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--ink-primary);
-    }
-    .strat-list li + li {
-      margin-top: 4px;
-    }
-
-    .expr-grid {
-      display: flex;
-      flex-wrap: wrap;
       gap: 6px;
     }
 
-    .expr-chip {
-      padding: 5px 9px;
-      border-radius: 7px;
-      background: #FAF9F6;
-      border: 1px solid var(--hairline);
-      font-size: 12px;
-      color: var(--ink-primary);
-      line-height: 1.3;
+    .hw-pill-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline-strong);
+      background: #FAF9F5;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .hw-pill-toggle.on {
+      border-color: var(--ink);
+      background: #EAE8E1;
+      color: var(--ink);
+    }
+
+    /* Primary Action Row */
+    .primary-keys {
+      display: grid;
+      grid-template-columns: 1fr 1.45fr auto;
+      gap: 8px;
+    }
+
+    .primary-keys .keycap {
+      min-height: 52px;
+      flex-direction: column;
+      gap: 1px;
+      padding: 6px 10px;
+    }
+
+    .key-reset {
+      min-width: 48px !important;
+      padding: 0 10px !important;
+      display: none;
+    }
+    .key-reset.visible {
+      display: inline-flex;
     }
 
     /* =====================================================================
-       BANK TAB (16-QUESTION INDEX)
+       BANK TAB (STICKY FILTERS & COMPACT INDEX ROWS)
        ===================================================================== */
+    .sticky-filter-wrap {
+      position: sticky;
+      top: var(--header-h);
+      z-index: 15;
+      background: rgba(232, 231, 226, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 4px 0 8px;
+      margin: -4px 0 0;
+    }
+
     .filter-bar {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 4px;
-      background: var(--plate-recess);
+      background: var(--recess);
       padding: 3px;
       border-radius: 10px;
-      border: 1px solid var(--hairline-dark);
-      margin-bottom: 10px;
+      border: 1px solid var(--hairline-strong);
     }
 
-    .filter-pill {
+    .filter-btn {
       min-height: 36px;
       border: none;
       border-radius: 7px;
       background: transparent;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      color: var(--ink-secondary);
+      color: var(--ink-muted);
       cursor: pointer;
-      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
     }
-
-    .filter-pill.active {
-      background: #FAF9F6;
-      color: var(--ink-primary);
+    .filter-btn.active {
+      background: #FAF9F5;
+      color: var(--ink);
       box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+    }
+    .filter-btn .cnt {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      opacity: 0.7;
     }
 
     .bank-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
     }
 
-    .bank-item {
+    .bank-row {
       width: 100%;
       text-align: left;
       display: flex;
       align-items: flex-start;
       gap: 10px;
       padding: 11px 12px;
-      border-radius: 10px;
+      border-radius: 11px;
       border: 1px solid var(--hairline);
-      background: #FAF9F6;
+      background: var(--panel);
+      box-shadow: inset 0 1px 0 var(--specular);
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s, transform 0.06s;
+      transition: border-color 0.14s, transform 0.06s;
+    }
+    .bank-row:active { transform: scale(0.99); }
+    .bank-row.current {
+      border-color: var(--orange);
+      background: #FFF8F4;
+      box-shadow: inset 3px 0 0 var(--orange);
     }
 
-    .bank-item:active {
-      transform: scale(0.99);
-    }
-
-    .bank-item.current {
-      border-color: var(--safety-orange);
-      background: #FFF7F2;
-      box-shadow: inset 3px 0 0 var(--safety-orange);
-    }
-
-    .bank-ch {
+    .bank-idx {
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 6px;
+      width: 28px;
       padding-top: 2px;
       flex-shrink: 0;
-      width: 34px;
     }
-
-    .bank-ch-num {
+    .bank-num {
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
-      color: var(--ink-silkscreen);
+      color: var(--ink-micro);
     }
-    .bank-item.current .bank-ch-num {
-      color: var(--safety-orange);
-    }
+    .bank-row.current .bank-num { color: var(--orange); }
 
-    .bank-body {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .bank-q-text {
+    .bank-content { flex: 1; min-width: 0; }
+    .bank-en {
       margin: 0;
-      font-size: 13px;
+      font-size: 13.5px;
       line-height: 1.4;
       font-weight: 500;
-      color: var(--ink-primary);
+      color: var(--ink);
     }
-
     .bank-meta {
       margin-top: 5px;
       display: flex;
@@ -891,38 +890,96 @@
       gap: 8px;
       font-family: var(--font-mono);
       font-size: 10px;
-      color: var(--ink-silkscreen);
+      color: var(--ink-micro);
     }
 
     /* =====================================================================
-       LOG TAB (SELF-RATING, READINESS & OFFICIAL RUBRIC)
+       LOG / SELF-EVAL TAB
        ===================================================================== */
-    .stats-grid {
+    .plate {
+      background: var(--panel);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 13px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04), inset 0 1px 0 var(--specular);
+    }
+
+    .plate-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .telemetry-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
 
-    .stat-box {
-      background: #FAF9F6;
+    .tele-cell {
+      background: #FAF9F5;
       border: 1px solid var(--hairline);
       border-radius: 10px;
-      padding: 10px;
+      padding: 9px 10px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
-
-    .stat-val {
+    .tele-val {
       font-family: var(--font-mono);
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 700;
-      color: var(--ink-primary);
+      color: var(--ink);
     }
 
-    /* Tactile 1-10 Hardware Slider */
-    .slider-wrap {
-      padding: 8px 0 4px;
+    .q-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: var(--recess);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .q-stepper-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      border: 1px solid var(--hairline-strong);
+      background: #FAF9F5;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Precision 1.0 - 10.0 Ruler Slider */
+    .score-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .score-readout {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--orange);
+    }
+
+    .band-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #FAF9F5;
+      border: 1px solid var(--hairline-strong);
+      color: var(--ink);
     }
 
     .hw-slider {
@@ -931,136 +988,160 @@
       width: 100%;
       height: 8px;
       border-radius: 999px;
-      background: var(--plate-recess);
-      border: 1px solid var(--hairline-dark);
-      box-shadow: inset 0 1px 2px rgba(0,0,0,0.18);
+      background: var(--recess);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.16);
       outline: none;
     }
-
     .hw-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
-      appearance: none;
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      background: linear-gradient(180deg, #FF5E14 0%, #FF4F00 100%);
-      border: 1px solid #C83B00;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.4);
+      width: 24px;
+      height: 28px;
+      border-radius: 6px;
+      background: linear-gradient(180deg, #FF621A 0%, #FF4F00 100%);
+      border: 1px solid var(--orange-deep);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.4);
       cursor: pointer;
     }
 
-    .hw-slider::-moz-range-thumb {
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      background: linear-gradient(180deg, #FF5E14 0%, #FF4F00 100%);
-      border: 1px solid #C83B00;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.25);
-      cursor: pointer;
-    }
-
-    .slider-ticks {
+    .ruler-ticks {
       display: flex;
       justify-content: space-between;
-      padding: 4px 6px 0;
+      padding: 5px 4px 0;
       font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--ink-silkscreen);
+      font-size: 9px;
+      color: var(--ink-micro);
     }
 
-    .mastery-grid {
+    /* Official 2 Sub-Dimensions */
+    .subdim-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .subdim-box {
+      background: #FAF9F5;
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dot-meter {
+      display: flex;
+      gap: 5px;
+    }
+
+    .dot-btn {
+      flex: 1;
+      height: 22px;
+      border-radius: 5px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--recess);
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .dot-btn.filled {
+      background: var(--orange);
+      border-color: var(--orange-deep);
+    }
+
+    /* 3-State Mastery Switch */
+    .mastery-switch {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 6px;
       margin-top: 8px;
     }
 
-    .mastery-btn {
-      min-height: 44px;
+    .m-opt {
+      min-height: 42px;
       border-radius: 9px;
-      border: 1px solid var(--hairline-dark);
-      background: #FAF9F6;
+      border: 1px solid var(--hairline-strong);
+      background: #FAF9F5;
       font-size: 12px;
       font-weight: 600;
-      color: var(--ink-secondary);
-      display: flex;
+      color: var(--ink-muted);
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       cursor: pointer;
     }
+    .m-opt.active-unpracticed { background: #E5E5E0; border-color: #767A80; color: var(--ink); }
+    .m-opt.active-review      { background: #FFF4DC; border-color: var(--amber); color: #8A5300; }
+    .m-opt.active-mastered    { background: #E2F8EE; border-color: var(--emerald); color: #0B6B44; }
 
-    .mastery-btn.active-unpracticed {
-      border-color: #6B7280;
-      background: #E5E7EB;
-      color: #111827;
+    /* One-Tap Reflection Tags */
+    .tag-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0;
     }
-    .mastery-btn.active-review {
-      border-color: var(--amber);
-      background: #FEF3C7;
-      color: #92400E;
+
+    .ref-tag {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--hairline-strong);
+      background: #FAF9F5;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      cursor: pointer;
     }
-    .mastery-btn.active-mastered {
-      border-color: var(--emerald);
-      background: #D1FAE5;
-      color: #065F46;
+    .ref-tag.active {
+      border-color: var(--orange);
+      background: #FFF3EC;
+      color: var(--orange);
     }
 
     .hw-textarea {
       width: 100%;
-      min-height: 74px;
-      padding: 10px 12px;
+      min-height: 76px;
+      padding: 10px 11px;
       border-radius: 10px;
-      border: 1px solid var(--hairline-dark);
-      background: #FAF9F6;
-      color: var(--ink-primary);
-      font-family: var(--font-sans);
+      border: 1px solid var(--hairline-strong);
+      background: #FAF9F5;
+      color: var(--ink);
       font-size: 13px;
       line-height: 1.5;
       resize: vertical;
       outline: none;
-      box-shadow: inset 0 1px 2px rgba(0,0,0,0.06);
     }
     .hw-textarea:focus {
-      border-color: var(--safety-orange);
+      border-color: var(--orange);
       background: #FFFFFF;
     }
 
-    .rubric-box {
-      background: #FAF9F6;
-      border: 1px solid var(--hairline);
-      border-radius: 10px;
-      padding: 12px;
-      font-size: 12px;
-      line-height: 1.6;
-      color: var(--ink-secondary);
-    }
-    .rubric-box strong {
-      color: var(--ink-primary);
-    }
-
     /* =====================================================================
-       FIXED MOBILE BOTTOM HARDWARE TAB BAR
+       FIXED MOBILE BOTTOM HARDWARE NAVIGATION DOCK
        ===================================================================== */
-    .bottom-nav {
+    .bottom-dock {
       position: fixed;
       left: 0;
       right: 0;
       bottom: 0;
       z-index: 40;
-      background: rgba(242, 242, 238, 0.96);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border-top: 1px solid var(--hairline-dark);
+      height: calc(var(--dock-h) + var(--safe-bottom));
       padding: 6px 12px calc(6px + var(--safe-bottom));
+      background: rgba(242, 241, 236, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--hairline-strong);
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
     }
 
-    .nav-tab {
-      min-height: 48px;
+    .dock-tab {
+      min-height: 46px;
       border: 1px solid transparent;
       border-radius: 10px;
       background: transparent;
@@ -1068,136 +1149,149 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      color: var(--ink-secondary);
+      gap: 1px;
+      color: var(--ink-muted);
       cursor: pointer;
-      transition: all 0.15s;
+      transition: all 0.14s;
     }
-
-    .nav-tab .tab-cn {
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .nav-tab .tab-en {
-      font-family: var(--font-mono);
-      font-size: 9px;
-      letter-spacing: 0.08em;
-      opacity: 0.75;
-    }
-
-    .nav-tab.active {
+    .dock-tab .cn { font-size: 12px; font-weight: 700; }
+    .dock-tab .en { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; opacity: 0.75; }
+    .dock-tab.active {
       background: #FFFFFF;
-      border-color: var(--hairline-dark);
-      color: var(--safety-orange);
+      border-color: var(--hairline-strong);
+      color: var(--orange);
       box-shadow: 0 1px 3px rgba(0,0,0,0.08), inset 0 1px 0 #FFFFFF;
     }
 
     /* =====================================================================
-       DESKTOP 2-COLUMN INDUSTRIAL CONSOLE (>= 900px)
+       BOTTOM SHEET DRAWER (CUE / BLUEPRINT) & MODALS
        ===================================================================== */
-    .desktop-right-tabs {
-      display: none;
-    }
-
-    @media (min-width: 900px) {
-      .app-shell {
-        padding-bottom: 24px;
-      }
-
-      .bottom-nav {
-        display: none;
-      }
-
-      .console-main {
-        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-        gap: 18px;
-        padding: 18px 20px;
-      }
-
-      #viewDeck {
-        display: flex !important;
-      }
-
-      .desktop-right-col {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        position: sticky;
-        top: 68px;
-      }
-
-      .desktop-right-tabs {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-        background: var(--plate-recess);
-        padding: 4px;
-        border-radius: 12px;
-        border: 1px solid var(--hairline-dark);
-      }
-
-      .desktop-tab-btn {
-        min-height: 40px;
-        border: none;
-        border-radius: 8px;
-        background: transparent;
-        font-size: 12px;
-        font-weight: 700;
-        color: var(--ink-secondary);
-        cursor: pointer;
-      }
-
-      .desktop-tab-btn.active {
-        background: #FAF9F6;
-        color: var(--ink-primary);
-        box-shadow: 0 1px 2px rgba(0,0,0,0.12);
-      }
-
-      .bank-list {
-        max-height: calc(100dvh - 220px);
-        overflow-y: auto;
-        padding-right: 4px;
-      }
-    }
-
-    /* =====================================================================
-       MODAL & TOAST
-       ===================================================================== */
-    .modal-backdrop {
-      display: none;
+    .sheet-backdrop {
       position: fixed;
       inset: 0;
       z-index: 60;
-      background: rgba(18, 20, 23, 0.55);
+      background: rgba(17, 19, 22, 0.48);
       backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet-panel {
+      width: 100%;
+      max-width: 560px;
+      max-height: 82dvh;
+      background: var(--panel);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      border: 1px solid var(--hairline-strong);
+      border-bottom: none;
+      padding: 10px 16px calc(18px + var(--safe-bottom));
+      transform: translateY(100%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sheet-backdrop.open .sheet-panel {
+      transform: translateY(0);
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--hairline-strong);
+      margin: 0 auto 10px;
+      flex-shrink: 0;
+    }
+
+    .sheet-scroll {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 2px;
+    }
+
+    .cue-stage {
+      background: #FAF9F5;
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .cue-stage-lbl {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--orange);
+      margin-bottom: 4px;
+    }
+    .cue-stage p, .cue-stage ul {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink);
+    }
+    .cue-stage ul { padding-left: 16px; }
+    .cue-stage li + li { margin-top: 4px; }
+
+    .expr-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .expr-chip {
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: #FAF9F5;
+      border: 1px solid var(--hairline);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    /* Centered Modal (Rubric / Reset) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(17, 19, 22, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
     }
-    .modal-backdrop.open {
-      display: flex;
-    }
+    .modal-backdrop.open { display: flex; }
 
-    .modal-box {
+    .modal-card {
       width: 100%;
-      max-width: 340px;
-      background: var(--plate-bg);
-      border: 1px solid var(--hairline-dark);
+      max-width: 400px;
+      background: var(--panel);
+      border: 1px solid var(--hairline-strong);
       border-radius: 16px;
       padding: 18px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.28);
+      box-shadow: 0 18px 44px rgba(0,0,0,0.28);
     }
 
+    /* Toast */
     .toast {
       position: fixed;
       left: 50%;
-      bottom: calc(82px + var(--safe-bottom));
+      bottom: calc(var(--dock-h) + var(--safe-bottom) + 12px);
       transform: translateX(-50%) translateY(8px);
-      z-index: 55;
-      background: #121417;
-      color: #F5F6F7;
-      border: 1px solid #2E343D;
+      z-index: 80;
+      background: var(--oled-bg);
+      color: var(--oled-white);
+      border: 1px solid var(--oled-border);
       padding: 8px 14px;
       border-radius: 999px;
       font-size: 12px;
@@ -1214,7 +1308,76 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
-    @media (min-width: 900px) {
+
+    /* =====================================================================
+       DESKTOP PRECISION CONSOLE (>= 920px)
+       ===================================================================== */
+    .desktop-right-col { display: contents; }
+    .desktop-tabs { display: none; }
+
+    @media (min-width: 920px) {
+      .bottom-dock { display: none; }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: 440px minmax(0, 1fr);
+        gap: 18px;
+        padding: 18px 20px 24px;
+        align-items: start;
+      }
+
+      #viewDeck {
+        display: flex !important;
+        min-height: auto !important;
+        position: sticky;
+        top: calc(var(--header-h) + 18px);
+      }
+
+      .desktop-right-col {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .desktop-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+        background: var(--recess);
+        padding: 4px;
+        border-radius: 12px;
+        border: 1px solid var(--hairline-strong);
+      }
+
+      .d-tab-btn {
+        min-height: 38px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--ink-muted);
+        cursor: pointer;
+      }
+      .d-tab-btn.active {
+        background: #FAF9F5;
+        color: var(--ink);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+      }
+
+      .sticky-filter-wrap {
+        position: static;
+        background: transparent;
+        padding: 0 0 8px;
+        margin: 0;
+      }
+
+      .bank-list {
+        max-height: calc(100dvh - 190px);
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+
       .toast { bottom: 24px; }
     }
   </style>
@@ -1222,681 +1385,592 @@
 <body>
   <div class="app-shell">
 
-    <!-- TOP HARDWARE HEADER -->
+    <!-- COMPACT HARDWARE HEADER -->
     <header class="hw-header">
-      <div class="brand-group">
-        <div class="speaker-grille" aria-hidden="true">
+      <div class="brand-unit">
+        <div class="braun-grille" aria-hidden="true">
           <span></span><span></span><span></span><span></span>
           <span></span><span></span><span></span><span></span>
           <span></span><span></span><span></span><span></span>
         </div>
-        <div class="brand-text">
-          <span class="silkscreen-title">UNIT-16 // CET-ORAL</span>
-          <span class="silkscreen-sub">2627-1 大学英语3 口语模拟仪</span>
+        <div class="brand-engraving">
+          <span class="brand-model">VOICE DECK // CET-3</span>
+          <span class="brand-sub">大学英语3 · 1分钟口语模拟考场</span>
         </div>
       </div>
 
-      <div class="header-actions">
-        <div class="mini-stat-pill" title="已掌握题目数">
+      <div class="header-tools">
+        <div class="mastery-pill" title="已掌握进度">
           <span class="led emerald"></span>
-          <span id="headerMastered">0/16</span>
+          <span id="hdrMastered">00/16</span>
         </div>
-        <button id="muteBtn" class="hw-btn hw-btn-icon" type="button" aria-label="开启或关闭提示音">
-          <span id="muteLabel" class="mono-tag" style="opacity:1; font-weight:700;">SFX ON</span>
+        <button id="sfxBtn" type="button" class="keycap keycap-sm" aria-label="开关提示音">
+          <span id="sfxLabel" class="mono-micro">SFX</span>
         </button>
-        <a href="./index.html" class="hw-btn hw-btn-icon" style="text-decoration:none" aria-label="返回摘要写作模拟系统首页" title="返回首页">
-          <span class="mono-tag" style="opacity:1; font-weight:700;">首页</span>
+        <button id="rubricBtn" type="button" class="keycap keycap-sm" aria-label="官方评分标准">
+          <span class="mono-micro">?</span>
+        </button>
+        <a href="./index.html" class="keycap keycap-sm" style="text-decoration:none" aria-label="返回摘要写作模拟系统首页" title="返回首页">
+          <span class="mono-micro">首页</span>
         </a>
       </div>
     </header>
 
-    <!-- MAIN CONSOLE WORKSPACE -->
-    <main class="console-main">
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace">
 
       <!-- ================================================================
-           TAB 1: 考场 DECK (Always visible on Desktop left column)
+           TAB 1: 考场 DECK (Zero-Scroll Mobile Viewport)
            ================================================================ -->
-      <section id="viewDeck" class="panel-view active">
+      <section id="viewDeck" class="tab-panel active">
+        <div class="deck-top-stack">
 
-        <!-- DARK OPTICAL OLED DISPLAY -->
-        <div class="oled-bezel">
-          <div class="oled-screen">
-            <!-- Top OLED Status Bar -->
-            <div class="oled-top-bar">
-              <div class="oled-ch-badge">
-                <span id="oledLed" class="led emerald"></span>
-                <span id="oledChannel">CH-01 / 16</span>
+          <!-- RECESSED OLED TELEMETRY DISPLAY -->
+          <div class="oled-bezel">
+            <div class="oled-screen">
+              <div class="oled-row-top">
+                <div class="oled-q-idx">
+                  <span id="oledLed" class="led emerald"></span>
+                  <span id="oledQIdx">Q01 / 16</span>
+                </div>
+                <div class="oled-badges">
+                  <span id="oledStatusChip" class="oled-chip">STANDBY</span>
+                  <span id="oledPhaseChip" class="oled-chip">READY</span>
+                </div>
               </div>
-              <div class="oled-status-pill">
-                <span id="oledMasteryText">未练</span>
-                <span>·</span>
-                <span id="oledPracticeCount">0x</span>
-              </div>
-            </div>
 
-            <!-- Active Exam Prompt -->
-            <div class="oled-prompt-box">
-              <p id="oledPrompt" class="oled-prompt-text">
-                What is your ideal job? And why do you want to apply for this job?
-              </p>
-            </div>
-
-            <!-- 60S Chronometer & Live Audio Level Meter -->
-            <div class="oled-chrono-row">
-              <div id="chronoDigits" class="chrono-digits">01:00</div>
-              <div class="chrono-meta">
-                <div id="chronoModeText" class="chrono-mode-text">60S CHRONO · READY</div>
-                <div class="vu-meter-wrap">
-                  <span class="vu-label">MIC</span>
-                  <div id="vuBars" class="vu-bars" aria-hidden="true">
-                    <!-- 12 LED segments generated by JS -->
+              <div class="oled-center">
+                <div id="oledTimer" class="oled-timer">01:00</div>
+                <div class="oled-phase-stack">
+                  <div class="oled-phase-caption">
+                    <span id="oledSubCaption">1-MIN MONOLOGUE</span>
+                    <span id="oledRecTag" style="color:var(--oled-dim);">MIC IDLE</span>
+                  </div>
+                  <div class="tri-bar" aria-hidden="true">
+                    <div id="seg1" class="tri-seg"><div id="fill1" class="tri-fill"></div></div>
+                    <div id="seg2" class="tri-seg"><div id="fill2" class="tri-fill"></div></div>
+                    <div id="seg3" class="tri-seg"><div id="fill3" class="tri-fill"></div></div>
+                  </div>
+                  <div class="tri-labels">
+                    <span id="lbl1">0-15s 开篇</span>
+                    <span id="lbl2">15-45s 展开</span>
+                    <span id="lbl3">45-60s 收尾</span>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <!-- 3-Zone Segmented LED Progress Bar -->
-            <div class="phase-bar-wrap">
-              <div id="ledProgressTrack" class="led-progress-track">
-                <!-- 24 LED segments generated by JS -->
+              <div class="oled-vu-row">
+                <span class="vu-tag">LVL</span>
+                <div id="vuGrid" class="vu-grid" aria-hidden="true"></div>
               </div>
-              <div class="phase-labels">
-                <div id="lblPhase1" class="phase-lbl">开篇 60-45s</div>
-                <div id="lblPhase2" class="phase-lbl">展开 45-15s</div>
-                <div id="lblPhase3" class="phase-lbl">收尾 15-0s</div>
+            </div>
+          </div>
+
+          <!-- FOCUSED PROMPT CARD -->
+          <div class="prompt-card">
+            <div class="prompt-head">
+              <div class="prompt-meta">
+                <span id="promptMasteryLed" class="led"></span>
+                <span id="promptMasteryText">未练</span>
+                <span>·</span>
+                <span id="promptRunCount">×0</span>
+              </div>
+              <div class="prompt-tools">
+                <button id="transToggleBtn" type="button" class="util-pill">译</button>
+                <button id="cueOpenBtn" type="button" class="util-pill">提示卡 CUE</button>
+              </div>
+            </div>
+            <p id="promptEn" class="prompt-en"></p>
+            <p id="promptZh" class="prompt-zh"></p>
+          </div>
+
+          <!-- CONDITIONAL POST-TAKE AUDIO & ACTION STRIP -->
+          <div id="recNotice" class="rec-notice"></div>
+          <div id="postStrip" class="post-strip">
+            <div id="audioRow" class="audio-row" style="display:none;">
+              <button id="playPauseBtn" type="button" class="play-btn" aria-label="播放或暂停录音">▶</button>
+              <div class="audio-scrub-wrap">
+                <input id="audioScrub" type="range" min="0" max="100" value="0" step="0.1" class="audio-scrub" />
+                <div class="audio-time">
+                  <span id="audioCur">00:00</span>
+                  <span id="audioDur">00:00</span>
+                </div>
+              </div>
+              <audio id="hiddenAudio" playsinline></audio>
+            </div>
+            <div class="post-actions">
+              <button id="quickEvalBtn" type="button" class="util-pill active">立即自评 →</button>
+              <div style="display:flex; gap:6px;">
+                <button id="clearTakeBtn" type="button" class="util-pill">清除录音</button>
+                <button id="quickNextBtn" type="button" class="util-pill">下一题 ↻</button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- THUMB-ZONE HARDWARE CONTROL PLATE -->
-        <div class="module-plate">
-          <div class="control-row-top">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="silk-label">PREP</span>
-              <div class="seg-switch" role="group" aria-label="准备时间选择">
-                <button type="button" class="seg-btn active" data-prep="0">0s</button>
-                <button type="button" class="seg-btn" data-prep="15">15s</button>
-                <button type="button" class="seg-btn" data-prep="30">30s</button>
+        <!-- THUMB-ZONE TACTILE CONTROL DECK -->
+        <div class="control-deck">
+          <div class="micro-switch-row">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="mono-micro" style="color:var(--ink-micro);">PREP</span>
+              <div class="seg-group" role="group" aria-label="准备时间">
+                <button type="button" class="seg-opt active" data-prep="0">0s</button>
+                <button type="button" class="seg-opt" data-prep="15">15s</button>
+                <button type="button" class="seg-opt" data-prep="30">30s</button>
               </div>
             </div>
-
-            <label class="hw-toggle-label">
-              <input id="onlyUnmasteredToggle" type="checkbox" class="hw-toggle-input" checked />
-              <span>仅抽未掌握</span>
-            </label>
-          </div>
-
-          <!-- Primary Action Keys -->
-          <div class="keypad-primary">
-            <button id="drawBtn" type="button" class="hw-btn hw-btn-dark">
-              <span>随机抽题</span>
-              <span class="mono-tag">DRAW</span>
-            </button>
-            <button id="startPauseBtn" type="button" class="hw-btn hw-btn-orange">
-              <span id="startPauseLabel">开始模拟</span>
-              <span id="startPauseTag" class="mono-tag">START 60S</span>
-            </button>
-          </div>
-
-          <!-- Secondary Tactile Keys -->
-          <div class="keypad-secondary">
-            <button id="resetBtn" type="button" class="hw-btn">
-              <span>重置</span>
-              <span class="mono-tag">RST</span>
-            </button>
-            <button id="recBtn" type="button" class="hw-btn">
-              <span id="recBtnLed" class="led"></span>
-              <span id="recBtnText">录音</span>
-            </button>
-            <button id="hintToggleBtn" type="button" class="hw-btn">
-              <span id="hintBtnText">思路提示</span>
-            </button>
-          </div>
-
-          <!-- Auto-Record Toggle & Playback Strip -->
-          <div class="rec-strip">
-            <div class="rec-strip-header">
-              <label class="hw-toggle-label">
-                <input id="autoRecToggle" type="checkbox" class="hw-toggle-input" />
-                <span>计时自动录音</span>
-              </label>
-              <span class="silk-label" id="recFormatLabel">LOCAL REC</span>
-            </div>
-
-            <div id="recErrorMsg" class="rec-msg"></div>
-
-            <div id="audioWrap" class="audio-wrap">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                <span class="silk-label">PLAYBACK // LATEST TAKE</span>
-                <button id="clearAudioBtn" type="button" style="border:none; background:none; font-size:11px; color:#71767C; cursor:pointer; font-weight:600;">清除</button>
-              </div>
-              <audio id="audioPlayer" controls playsinline></audio>
+            <div class="mini-toggles">
+              <button id="recTogglePill" type="button" class="hw-pill-toggle">
+                <span id="recPillLed" class="led"></span>
+                <span>REC</span>
+              </button>
+              <button id="unmasteredPill" type="button" class="hw-pill-toggle on">
+                <span>未熟优先</span>
+              </button>
             </div>
           </div>
 
-          <!-- COLLAPSIBLE 1-MINUTE STRATEGY & HIGH-SCORE EXPRESSIONS DRAWER -->
-          <div id="hintDrawer" class="drawer-content">
-            <div class="module-header" style="margin-bottom:0;">
-              <span class="silk-label">1-MIN STRATEGY // 三段式结构</span>
-              <span class="silk-label" id="hintChTag">CH-01</span>
-            </div>
-            <div class="strat-card">
-              <div class="strat-tag">00–15s · 开篇亮观点 (OPENING)</div>
-              <p id="hintOpening" class="strat-text"></p>
-            </div>
-            <div class="strat-card">
-              <div class="strat-tag">15–45s · 核心论点 (BODY POINTS)</div>
-              <ul id="hintBody" class="strat-list"></ul>
-            </div>
-            <div class="strat-card">
-              <div class="strat-tag">45–60s · 总结收尾 (CLOSING)</div>
-              <p id="hintClosing" class="strat-text"></p>
-            </div>
-            <div>
-              <div class="silk-label" style="margin-bottom:6px;">HIGH-SCORE EXPRESSIONS // 6个高分表达</div>
-              <div id="hintExpressions" class="expr-grid"></div>
-            </div>
+          <div class="primary-keys">
+            <button id="drawBtn" type="button" class="keycap keycap-charcoal">
+              <span>抽题</span>
+              <span class="mono-micro" style="opacity:0.7;">DRAW</span>
+            </button>
+            <button id="startStopBtn" type="button" class="keycap keycap-orange">
+              <span id="startStopLabel">开始作答</span>
+              <span id="startStopSub" class="mono-micro" style="opacity:0.85;">START</span>
+            </button>
+            <button id="resetBtn" type="button" class="keycap key-reset" aria-label="重置计时">
+              <span class="mono-micro">RST</span>
+            </button>
           </div>
         </div>
       </section>
 
       <!-- ================================================================
-           DESKTOP RIGHT COLUMN WRAPPER (Holds BANK & LOG views)
+           RIGHT COLUMN ON DESKTOP / SEPARATE TABS ON MOBILE
            ================================================================ -->
       <div class="desktop-right-col">
-        <!-- Desktop-only switcher between BANK and LOG -->
-        <div class="desktop-right-tabs">
-          <button type="button" class="desktop-tab-btn active" data-dtab="viewBank">题库 BANK (16)</button>
-          <button type="button" class="desktop-tab-btn" data-dtab="viewLog">自评 LOG &amp; 评分标准</button>
+        <div class="desktop-tabs">
+          <button type="button" class="d-tab-btn active" data-dtab="viewBank">题库 BANK (16)</button>
+          <button type="button" class="d-tab-btn" data-dtab="viewLog">自评 LOG</button>
+          <button type="button" class="d-tab-btn" data-dtab="viewCueDesktop">提示卡 CUE</button>
         </div>
 
         <!-- TAB 2: 题库 BANK -->
-        <section id="viewBank" class="panel-view">
-          <div class="module-plate">
-            <div class="module-header">
-              <span class="silk-label">QUESTION BANK // 16 ITEMS</span>
-              <span id="bankCountLabel" class="silk-label">16 / 16</span>
-            </div>
-
+        <section id="viewBank" class="tab-panel">
+          <div class="sticky-filter-wrap">
             <div class="filter-bar" role="tablist">
-              <button type="button" class="filter-pill active" data-filter="all">全部</button>
-              <button type="button" class="filter-pill" data-filter="unpracticed">未练</button>
-              <button type="button" class="filter-pill" data-filter="review">需加强</button>
-              <button type="button" class="filter-pill" data-filter="mastered">已掌握</button>
+              <button type="button" class="filter-btn active" data-filter="all">全部 <span id="cntAll" class="cnt">16</span></button>
+              <button type="button" class="filter-btn" data-filter="unpracticed">未练 <span id="cntUnp" class="cnt">16</span></button>
+              <button type="button" class="filter-btn" data-filter="review">需加强 <span id="cntRev" class="cnt">0</span></button>
+              <button type="button" class="filter-btn" data-filter="mastered">已掌握 <span id="cntMas" class="cnt">0</span></button>
+            </div>
+          </div>
+          <div id="bankList" class="bank-list"></div>
+        </section>
+
+        <!-- TAB 3: 自评 LOG -->
+        <section id="viewLog" class="tab-panel">
+          <div class="plate">
+            <div class="plate-head">
+              <span class="mono-micro" style="color:var(--ink-micro);">TELEMETRY // 备考概览</span>
+              <button id="resetAllBtn" type="button" style="border:none; background:none; font-family:var(--font-mono); font-size:10px; font-weight:700; color:var(--orange-deep); cursor:pointer;">RESET ALL</button>
+            </div>
+            <div class="telemetry-grid">
+              <div class="tele-cell">
+                <span class="mono-micro" style="color:var(--ink-micro);">已掌握</span>
+                <span id="statMastered" class="tele-val">0/16</span>
+              </div>
+              <div class="tele-cell">
+                <span class="mono-micro" style="color:var(--ink-micro);">平均自评</span>
+                <span id="statAvg" class="tele-val">--</span>
+              </div>
+              <div class="tele-cell">
+                <span class="mono-micro" style="color:var(--ink-micro);">累计练习</span>
+                <span id="statRuns" class="tele-val">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="plate">
+            <div class="q-stepper">
+              <button id="prevQBtn" type="button" class="q-stepper-btn" aria-label="上一题">&lt;</button>
+              <div style="text-align:center; min-width:0; flex:1;">
+                <div id="logQIdx" class="mono-micro" style="color:var(--orange);">Q01 / 16</div>
+                <div id="logQTitle" style="font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+              </div>
+              <button id="nextQBtn" type="button" class="q-stepper-btn" aria-label="下一题">&gt;</button>
             </div>
 
-            <div id="bankList" class="bank-list">
-              <!-- Populated by JS -->
+            <div class="score-header">
+              <div>
+                <div class="mono-micro" style="color:var(--ink-micro);">SELF SCORE (1.0–10.0)</div>
+                <div id="scoreReadout" class="score-readout">--</div>
+              </div>
+              <span id="bandBadge" class="band-badge">未打分</span>
+            </div>
+
+            <input id="scoreSlider" type="range" min="1" max="10" step="0.5" value="7.5" class="hw-slider" />
+            <div class="ruler-ticks">
+              <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span>
+            </div>
+
+            <!-- 2 Official Sub-Dimensions -->
+            <div class="subdim-grid">
+              <div class="subdim-box">
+                <span style="font-size:11px; font-weight:600;">准确性和范围</span>
+                <div id="dimAcc" class="dot-meter" data-dim="acc"></div>
+              </div>
+              <div class="subdim-box">
+                <span style="font-size:11px; font-weight:600;">话语长短和连贯性</span>
+                <div id="dimFlu" class="dot-meter" data-dim="flu"></div>
+              </div>
+            </div>
+
+            <!-- 3-State Mastery Switch -->
+            <div style="margin-top:12px;">
+              <span class="mono-micro" style="color:var(--ink-micro);">MASTERY STATUS</span>
+              <div class="mastery-switch">
+                <button type="button" class="m-opt" data-status="unpracticed"><span class="led"></span>未练</button>
+                <button type="button" class="m-opt" data-status="review"><span class="led amber"></span>需加强</button>
+                <button type="button" class="m-opt" data-status="mastered"><span class="led emerald"></span>已掌握</button>
+              </div>
+            </div>
+
+            <!-- Quick Reflection Tags + Notes -->
+            <div style="margin-top:12px;">
+              <span class="mono-micro" style="color:var(--ink-micro);">QUICK REFLECTION // 复盘标签</span>
+              <div id="tagCloud" class="tag-cloud"></div>
+              <textarea id="noteInput" class="hw-textarea" placeholder="记录本题关键词、易忘表达或语速反思（自动保存）..."></textarea>
             </div>
           </div>
         </section>
 
-        <!-- TAB 3: 自评 LOG -->
-        <section id="viewLog" class="panel-view">
-          <!-- Overall Readiness Stats -->
-          <div class="module-plate">
-            <div class="module-header">
-              <span class="silk-label">READINESS TELEMETRY</span>
-              <button id="openResetModalBtn" type="button" style="border:none; background:none; font-family:var(--font-mono); font-size:10px; font-weight:700; color:#D94200; cursor:pointer;">RESET ALL</button>
+        <!-- DESKTOP-ONLY CUE PANEL -->
+        <section id="viewCueDesktop" class="tab-panel">
+          <div class="plate">
+            <div class="plate-head">
+              <span class="mono-micro" style="color:var(--orange);">1-MIN BLUEPRINT // 答题提示卡</span>
+              <span id="deskCueIdx" class="mono-micro" style="color:var(--ink-micro);">Q01</span>
             </div>
-            <div class="stats-grid">
-              <div class="stat-box">
-                <span class="silk-label">已掌握</span>
-                <span id="statMastered" class="stat-val">0/16</span>
-              </div>
-              <div class="stat-box">
-                <span class="silk-label">平均自评</span>
-                <span id="statAvgScore" class="stat-val">--</span>
-              </div>
-              <div class="stat-box">
-                <span class="silk-label">累计练习</span>
-                <span id="statSessions" class="stat-val">0</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Current Question Quick Self-Evaluation -->
-          <div class="module-plate">
-            <div class="module-header">
-              <span id="logCurrentCh" class="silk-label">CURRENT EVAL // CH-01</span>
-              <span id="logScoreBadge" class="silk-label" style="color:var(--safety-orange);">未打分</span>
-            </div>
-
-            <p id="logCurrentPrompt" style="margin:0 0 12px; font-size:13px; font-weight:600; color:var(--ink-primary); line-height:1.4;"></p>
-
-            <!-- Tactile 1-10 Slider -->
-            <div class="slider-wrap">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <span class="silk-label">SELF SCORE (1-10)</span>
-                <span id="sliderValueText" style="font-family:var(--font-mono); font-size:14px; font-weight:700; color:var(--safety-orange);">-- / 10</span>
-              </div>
-              <input id="scoreSlider" type="range" min="1" max="10" step="1" value="8" class="hw-slider" />
-              <div class="slider-ticks">
-                <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span>
-              </div>
-            </div>
-
-            <!-- Mastery Status -->
-            <div style="margin-top:12px;">
-              <span class="silk-label">MASTERY STATUS</span>
-              <div class="mastery-grid">
-                <button type="button" class="mastery-btn" data-status="unpracticed">
-                  <span class="led"></span><span>未练</span>
-                </button>
-                <button type="button" class="mastery-btn" data-status="review">
-                  <span class="led amber"></span><span>需加强</span>
-                </button>
-                <button type="button" class="mastery-btn" data-status="mastered">
-                  <span class="led emerald"></span><span>已掌握</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Personal Cue-Word Notes -->
-            <div style="margin-top:12px;">
-              <label for="cueNotes" class="silk-label" style="display:block; margin-bottom:6px;">PERSONAL CUE WORDS // 个人笔记</label>
-              <textarea id="cueNotes" class="hw-textarea" placeholder="记录本题的关键词、易忘短语或时间分配反思（自动保存）..."></textarea>
-            </div>
-          </div>
-
-          <!-- Official Exam Rubric -->
-          <div class="module-plate">
-            <div class="module-header">
-              <span class="silk-label">OFFICIAL RUBRIC // 官方评分标准</span>
-              <span class="silk-label">满分 10 分</span>
-            </div>
-            <div class="rubric-box">
-              <div style="margin-bottom:6px;"><strong>考试题型：</strong>观点陈述 · 每人约 1 分钟 · 满分 10 分</div>
-              <div style="margin-bottom:6px;"><strong>1. 准确性和范围：</strong>评估语音、语调、语法和词汇的准确程度，以及所使用的词汇和语法结构的复杂度和丰富度。</div>
-              <div style="margin-bottom:6px;"><strong>2. 话语长短和连贯性：</strong>评价在考试中发言的数量和逻辑连贯性。</div>
-              <div style="color:var(--ink-silkscreen);">注：以上评分标准参照全国大学英语四、六级口语考试评分标准。</div>
-            </div>
+            <div id="deskCueBody" style="display:flex; flex-direction:column; gap:10px;"></div>
           </div>
         </section>
       </div>
     </main>
 
-    <!-- FIXED MOBILE BOTTOM HARDWARE TAB BAR -->
-    <nav class="bottom-nav" aria-label="主导航">
-      <button type="button" class="nav-tab active" data-tab="viewDeck">
-        <span class="tab-cn">考场</span>
-        <span class="tab-en">DECK</span>
+    <!-- FIXED MOBILE BOTTOM HARDWARE DOCK -->
+    <nav class="bottom-dock" aria-label="主导航">
+      <button type="button" class="dock-tab active" data-tab="viewDeck">
+        <span class="cn">考场</span>
+        <span class="en">DECK</span>
       </button>
-      <button type="button" class="nav-tab" data-tab="viewBank">
-        <span class="tab-cn">题库</span>
-        <span class="tab-en">BANK</span>
+      <button type="button" class="dock-tab" data-tab="viewBank">
+        <span class="cn">题库</span>
+        <span class="en">BANK</span>
       </button>
-      <button type="button" class="nav-tab" data-tab="viewLog">
-        <span class="tab-cn">自评</span>
-        <span class="tab-en">LOG</span>
+      <button type="button" class="dock-tab" data-tab="viewLog">
+        <span class="cn">自评</span>
+        <span class="en">LOG</span>
       </button>
     </nav>
   </div>
 
-  <!-- CUSTOM RESET CONFIRMATION MODAL -->
-  <div id="resetModal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-box">
-      <div class="silk-label" style="color:var(--crimson); margin-bottom:6px;">SYSTEM RESET</div>
-      <div style="font-size:15px; font-weight:700; margin-bottom:6px;">确认清空全部练习记录？</div>
-      <div style="font-size:13px; color:var(--ink-secondary); line-height:1.5; margin-bottom:16px;">
-        将重置全部 16 题的掌握状态、自评分数、练习次数与个人笔记。
+  <!-- MOBILE BOTTOM SHEET: CUE / BLUEPRINT -->
+  <div id="cueSheet" class="sheet-backdrop" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="plate-head" style="margin-bottom:10px;">
+        <div>
+          <span class="mono-micro" style="color:var(--orange);">1-MIN BLUEPRINT // 提示卡</span>
+          <span id="sheetCueIdx" class="mono-micro" style="color:var(--ink-micro); margin-left:6px;">Q01</span>
+        </div>
+        <button id="closeCueSheetBtn" type="button" class="util-pill">关闭</button>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <button id="cancelResetBtn" type="button" class="hw-btn">取消</button>
-        <button id="confirmResetBtn" type="button" class="hw-btn hw-btn-orange">确认重置</button>
+      <div id="sheetCueBody" class="sheet-scroll"></div>
+    </div>
+  </div>
+
+  <!-- OFFICIAL RUBRIC MODAL -->
+  <div id="rubricModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="plate-head">
+        <span class="mono-micro" style="color:var(--orange);">OFFICIAL RUBRIC // 评分标准</span>
+        <button id="closeRubricBtn" type="button" class="util-pill">关闭</button>
+      </div>
+      <div style="font-size:13px; line-height:1.65; color:var(--ink-muted); display:flex; flex-direction:column; gap:8px;">
+        <p style="margin:0;"><strong style="color:var(--ink);">考试说明：</strong>本学期口语考试题型为观点陈述，每人约 1 分钟，满分为 10 分。考生根据教师随机分配的题目进行观点陈述，分数的高低取决于准确性和范围、话语长短和连贯性、灵活性和适切性。</p>
+        <p style="margin:0;"><strong style="color:var(--ink);">1. 准确性和范围：</strong>评估语音、语调、语法和词汇的准确程度，以及所使用的词汇和语法结构的复杂度和丰富度。</p>
+        <p style="margin:0;"><strong style="color:var(--ink);">2. 话语长短和连贯性：</strong>评价在考试中发言的数量和逻辑连贯性。</p>
+        <p style="margin:0; font-size:11px; color:var(--ink-micro);">注：以上评分标准参照全国大学英语四、六级口语考试评分标准。</p>
+        <div style="padding-top:8px; border-top:1px dashed var(--hairline); font-family:var(--font-mono); font-size:10px; color:var(--ink-micro);">
+          快捷键: [Space] 开始/停止 · [R] 抽题 · [H] 提示卡 · [Esc] 关闭弹窗
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- TOAST -->
+  <!-- RESET CONFIRM MODAL -->
+  <div id="resetModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="mono-micro" style="color:var(--crimson); margin-bottom:6px;">SYSTEM RESET</div>
+      <div style="font-size:15px; font-weight:700; margin-bottom:6px;">确认清空全部练习记录？</div>
+      <div style="font-size:13px; color:var(--ink-muted); line-height:1.5; margin-bottom:16px;">
+        此操作将重置全部 16 题的掌握状态、自评分数、子维度评分、练习次数与个人笔记。
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button id="cancelResetBtn" type="button" class="keycap">取消</button>
+        <button id="confirmResetBtn" type="button" class="keycap keycap-orange">确认重置</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
     // =========================================================================
-    // 1. COMPLETE 16 EXACT QUESTIONS & 1-MINUTE SPEAKING STRATEGIES
+    // 1. ALL 16 VERBATIM QUESTIONS + TRANSLATIONS + 3-STAGE OUTLINES + 6 PHRASES
     // =========================================================================
     const QUESTIONS = [
       {
         id: 1,
-        text: "What is your ideal job? And why do you want to apply for this job?",
-        opening: "My ideal job is to work as a [e.g., product manager / software engineer / marketing specialist], and there are two main reasons why I want to apply for it.",
+        en: "What is your ideal job? And why do you want to apply for this job?",
+        zh: "你理想的工作是什么？你为什么想申请这份工作？",
+        opening: "My ideal job is to work as a [product manager / software engineer / marketing specialist], and there are two main reasons why I want to apply for it.",
         body: [
-          "Passion & Fit: It closely matches my major and personal strengths, especially problem-solving and teamwork.",
-          "Growth & Value: The field has bright career prospects and allows me to create meaningful value for users."
+          "Passion & Fit: It aligns closely with my major and personal strengths, especially problem-solving and teamwork.",
+          "Growth & Value: The industry offers bright career prospects and allows me to create tangible value for users."
         ],
         closing: "In short, this role combines my passion with long-term growth, making it my top career choice.",
-        expressions: [
-          "align with my strengths (契合我的优势)",
-          "career prospects (职业前景)",
-          "sense of fulfillment (成就感)",
-          "put theory into practice (学以致用)",
-          "create tangible value (创造实际价值)",
-          "long-term development (长期发展)"
-        ]
+        expr: ["align with my strengths (契合优势)", "career prospects (职业前景)", "sense of fulfillment (成就感)", "put theory into practice (学以致用)", "create tangible value (创造实际价值)", "long-term development (长期发展)"]
       },
       {
         id: 2,
-        text: "How to become the perfect candidate for your ideal jobs?",
-        opening: "To stand out as the ideal candidate for a dream job, I believe we need to build both strong hard skills and soft skills.",
+        en: "How to become the perfect candidate for your ideal jobs?",
+        zh: "如何成为理想工作的完美候选人？",
+        opening: "To stand out as the ideal candidate for a dream job, I believe we need to develop both solid hard skills and soft skills.",
         body: [
-          "Professional Competence: Master core knowledge, earn key certificates, and gain hands-on experience through internships.",
-          "Soft Skills & Mindset: Develop clear communication, adaptability, and a proactive attitude toward solving problems."
+          "Professional Competence: Master core knowledge, earn relevant certificates, and gain hands-on experience through internships.",
+          "Soft Skills & Mindset: Cultivate clear communication, adaptability, and a proactive attitude toward solving problems."
         ],
-        closing: "Combining solid expertise with a positive attitude is the surest way to win over any employer.",
-        expressions: [
-          "stand out from the crowd (脱颖而出)",
-          "hard and soft skills (硬实力与软实力)",
-          "hands-on experience (实践经验)",
-          "proactive mindset (积极主动的心态)",
-          "continuous learning (持续学习)",
-          "tailor one's resume (定制简历)"
-        ]
+        closing: "Combining strong expertise with a positive mindset is the surest way to win over any employer.",
+        expr: ["stand out from the crowd (脱颖而出)", "hard and soft skills (硬实力与软实力)", "hands-on experience (实践经验)", "proactive mindset (积极主动的心态)", "continuous learning (持续学习)", "tailor one's resume (定制简历)"]
       },
       {
         id: 3,
-        text: "How to make a good impression in a job interview?",
-        opening: "Making a great first impression in a job interview mainly comes down to thorough preparation and professional manners.",
+        en: "How to make a good impression in a job interview?",
+        zh: "如何在求职面试中留下好印象？",
+        opening: "Making a strong first impression in a job interview mainly comes down to thorough preparation and professional manners.",
         body: [
-          "Before the Interview: Research the company's culture and products, and dress appropriately for the role.",
-          "During the Interview: Arrive on time, maintain eye contact with a warm smile, and support your answers with concrete examples."
+          "Before the Interview: Research the company's culture and products, and dress appropriately for the position.",
+          "During the Interview: Arrive on time, maintain eye contact with a warm smile, and back up answers with concrete examples."
         ],
         closing: "By showing both confidence and sincerity, you can leave a lasting positive impression on the interviewers.",
-        expressions: [
-          "first impression (第一印象)",
-          "do thorough research (做足功课)",
-          "dress appropriately (着装得体)",
-          "maintain eye contact (保持眼神交流)",
-          "body language (肢体语言)",
-          "concrete examples (具体事例)"
-        ]
+        expr: ["first impression (第一印象)", "do thorough research (做足功课)", "dress appropriately (着装得体)", "maintain eye contact (保持眼神交流)", "body language (肢体语言)", "concrete examples (具体事例)"]
       },
       {
         id: 4,
-        text: "What preparations should we make to adapt to a new job?",
+        en: "What preparations should we make to adapt to a new job?",
+        zh: "我们应该做哪些准备来适应一份新工作？",
         opening: "Starting a new job can be challenging, so proper mental and practical preparations are essential for a smooth transition.",
         body: [
           "Learn the Basics: Familiarize yourself with the company's rules, workflow, and core responsibilities in advance.",
           "Build Relationships: Stay humble, ask thoughtful questions, and communicate actively with teammates to fit in quickly."
         ],
         closing: "With an open mind and good preparation, anyone can adapt to a new workplace smoothly.",
-        expressions: [
-          "smooth transition (平稳过渡)",
-          "familiarize oneself with (熟悉)",
-          "fit into the team (融入团队)",
-          "stay humble (保持谦虚)",
-          "corporate culture (企业文化)",
-          "hit the ground running (迅速上手)"
-        ]
+        expr: ["smooth transition (平稳过渡)", "familiarize oneself with (熟悉)", "fit into the team (融入团队)", "stay humble (保持谦虚)", "corporate culture (企业文化)", "hit the ground running (迅速上手)"]
       },
       {
         id: 5,
-        text: "Do you think \"small talks\" are useful? Why or why not?",
+        en: "Do you think \"small talks\" are useful? Why or why not?",
+        zh: "你认为“寒暄/闲聊”有用吗？为什么？",
         opening: "Yes, I strongly believe that small talk is very useful, especially in social and business settings.",
         body: [
           "Break the Ice: Light topics like travel or weather help ease tension and create a friendly atmosphere.",
           "Build Rapport: It serves as a natural bridge to deeper discussions and helps establish trust with clients or colleagues."
         ],
         closing: "Therefore, although small talk seems casual, it plays a vital role in building strong relationships.",
-        expressions: [
-          "break the ice (打破僵局)",
-          "build rapport (建立融洽关系)",
-          "ease the tension (缓解紧张)",
-          "interpersonal skills (人际交往能力)",
-          "icebreaker (破冰话题)",
-          "establish trust (建立信任)"
-        ]
+        expr: ["break the ice (打破僵局)", "build rapport (建立融洽关系)", "ease the tension (缓解紧张)", "interpersonal skills (人际交往能力)", "icebreaker (破冰话题)", "establish trust (建立信任)"]
       },
       {
         id: 6,
-        text: "What are the fundamentals of professional phone etiquette?",
+        en: "What are the fundamentals of professional phone etiquette?",
+        zh: "专业电话礼仪的基本原则是什么？",
         opening: "Professional phone etiquette reflects both personal manners and a company's image, and it relies on a few fundamentals.",
         body: [
           "Prompt & Polite Greeting: Answer within three rings, speak clearly in a warm tone, and state your name and company.",
           "Active Listening & Accuracy: Take careful notes without interrupting, and confirm key details before ending the call politely."
         ],
         closing: "Following these simple rules ensures clear communication and shows genuine respect for the caller.",
-        expressions: [
-          "warm and polite tone (热情礼貌的语气)",
-          "active listening (积极倾听)",
-          "take accurate notes (准确记录)",
-          "corporate image (企业形象)",
-          "avoid interrupting (避免打断)",
-          "return a call promptly (及时回电)"
-        ]
+        expr: ["warm and polite tone (热情礼貌的语气)", "active listening (积极倾听)", "take accurate notes (准确记录)", "corporate image (企业形象)", "avoid interrupting (避免打断)", "return a call promptly (及时回电)"]
       },
       {
         id: 7,
-        text: "As a first-time business traveler, what preparations should we make?",
+        en: "As a first-time business traveler, what preparations should we make?",
+        zh: "作为首次商务出差者，我们应该做哪些准备？",
         opening: "For a first-time business traveler, careful planning ahead of time prevents stress and ensures a productive trip.",
         body: [
           "Documents & Schedule: Double-check passports, tickets, hotel bookings, and confirm the meeting itinerary in advance.",
           "Packing & Local Info: Pack formal attire and essential gadgets like adapters, and check local weather and customs."
         ],
         closing: "In conclusion, being well-organized before departure allows you to stay focused on your business goals.",
-        expressions: [
-          "meeting itinerary (会议行程)",
-          "double-check (仔细核对)",
-          "formal attire (正式着装)",
-          "local customs (当地习俗)",
-          "travel essentials (出行必备品)",
-          "well-organized (井井有条)"
-        ]
+        expr: ["meeting itinerary (会议行程)", "double-check (仔细核对)", "formal attire (正式着装)", "local customs (当地习俗)", "travel essentials (出行必备品)", "well-organized (井井有条)"]
       },
       {
         id: 8,
-        text: "What skills can be used in the negotiation process?",
+        en: "What skills can be used in the negotiation process?",
+        zh: "在谈判过程中可以运用哪些技巧？",
         opening: "Successful business negotiation requires more than just talking; it relies heavily on listening, preparation, and flexibility.",
         body: [
           "Active Listening & Empathy: Understand the other party's real needs and bottom line before making an offer.",
           "Win-Win Mindset & Composure: Stay calm under pressure and look for creative compromises that benefit both sides."
         ],
         closing: "Ultimately, skilled negotiators aim for a win-win outcome that fosters long-term cooperation.",
-        expressions: [
-          "win-win outcome (双赢结果)",
-          "bottom line (底线)",
-          "reach a compromise (达成妥协)",
-          "stay calm under pressure (压力下保持冷静)",
-          "mutual benefit (互利共赢)",
-          "persuasive skills (说服技巧)"
-        ]
+        expr: ["win-win outcome (双赢结果)", "bottom line (底线)", "reach a compromise (达成妥协)", "stay calm under pressure (压力下保持冷静)", "mutual benefit (互利共赢)", "persuasive skills (说服技巧)"]
       },
       {
         id: 9,
-        text: "Why is a business plan needed for a company?",
+        en: "Why is a business plan needed for a company?",
+        zh: "为什么一家公司需要商业计划书？",
         opening: "A well-structured business plan acts as a roadmap for a company, and it is essential for two major reasons.",
         body: [
           "Clear Direction: It defines the company's goals, target market, and financial strategy so the team stays focused.",
           "Attracting Funding: Investors and banks rely on a solid business plan to evaluate risks and decide whether to invest."
         ],
         closing: "Without a clear business plan, a company is much more likely to lose direction and face financial risks.",
-        expressions: [
-          "act as a roadmap (充当路线图)",
-          "target market (目标市场)",
-          "attract investors (吸引投资者)",
-          "evaluate risks (评估风险)",
-          "financial forecast (财务预测)",
-          "allocate resources (分配资源)"
-        ]
+        expr: ["act as a roadmap (充当路线图)", "target market (目标市场)", "attract investors (吸引投资者)", "evaluate risks (评估风险)", "financial forecast (财务预测)", "allocate resources (分配资源)"]
       },
       {
         id: 10,
-        text: "If you get a job, what do you expect from your job?",
+        en: "If you get a job, what do you expect from your job?",
+        zh: "如果你得到一份工作，你对这份工作有什么期望？",
         opening: "If I get a job, I expect more than just a paycheck; I look for growth opportunities and a healthy work culture.",
         body: [
           "Fair Pay & Growth: A competitive salary is important, alongside training programs and a clear promotion path.",
           "Positive Environment: I value supportive colleagues, mutual respect, and a reasonable work-life balance."
         ],
         closing: "All in all, an ideal job should reward my efforts while helping me grow into a better professional.",
-        expressions: [
-          "fair compensation (合理报酬)",
-          "work-life balance (工作与生活平衡)",
-          "promotion path (晋升渠道)",
-          "supportive environment (支持性的环境)",
-          "sense of belonging (归属感)",
-          "realize one's potential (发挥潜力)"
-        ]
+        expr: ["fair compensation (合理报酬)", "work-life balance (工作与生活平衡)", "promotion path (晋升渠道)", "supportive environment (支持性的环境)", "sense of belonging (归属感)", "realize one's potential (发挥潜力)"]
       },
       {
         id: 11,
-        text: "Suppose you are an employer, do you know how to satisfy employees? Is a good salary enough? Give your reasons.",
+        en: "Suppose you are an employer, do you know how to satisfy employees? Is a good salary enough? Give your reasons.",
+        zh: "假设你是雇主，你知道如何让员工满意吗？高薪足够吗？请说明理由。",
         opening: "If I were an employer, I would say that while a good salary is essential, it is definitely not enough to satisfy employees.",
         body: [
           "Limits of Money: Pay meets basic needs, but without respect or growth, employees still feel burned out and leave.",
           "What Else Matters: Offering recognition, flexible working options, and career advancement builds lasting loyalty."
         ],
         closing: "Therefore, combining fair pay with genuine care and growth opportunities is the best way to retain talent.",
-        expressions: [
-          "retain talent (留住人才)",
-          "job satisfaction (工作满意度)",
-          "recognition and praise (认可与表扬)",
-          "burnout (职业倦怠)",
-          "employee loyalty (员工忠诚度)",
-          "career advancement (职业发展)"
-        ]
+        expr: ["retain talent (留住人才)", "job satisfaction (工作满意度)", "recognition and praise (认可与表扬)", "burnout (职业倦怠)", "employee loyalty (员工忠诚度)", "career advancement (职业发展)"]
       },
       {
         id: 12,
-        text: "Could you give some suggestions about how to be professional and civilized in business communication?",
+        en: "Could you give some suggestions about how to be professional and civilized in business communication?",
+        zh: "你能就如何在商务沟通中保持专业和文明给出一些建议吗？",
         opening: "Being professional and civilized in business communication is vital for building trust, and here are two key suggestions.",
         body: [
           "Clarity & Politeness: Use respectful language, keep emails concise, and respond to messages in a timely manner.",
           "Respect & Open-mindedness: Listen patiently without interrupting, avoid emotional arguments, and respect cultural differences."
         ],
         closing: "In short, courtesy and clarity are the golden rules of effective business communication.",
-        expressions: [
-          "in a timely manner (及时地)",
-          "concise and clear (简洁明了)",
-          "courtesy (礼貌)",
-          "cultural differences (文化差异)",
-          "constructive feedback (建设性反馈)",
-          "professionalism (专业素养)"
-        ]
+        expr: ["in a timely manner (及时地)", "concise and clear (简洁明了)", "courtesy (礼貌)", "cultural differences (文化差异)", "constructive feedback (建设性反馈)", "professionalism (专业素养)"]
       },
       {
         id: 13,
-        text: "What are the rules and etiquettes of meetings?",
+        en: "What are the rules and etiquettes of meetings?",
+        zh: "会议的规则和礼仪有哪些？",
         opening: "Following proper meeting etiquette ensures that everyone's time is respected and that discussions stay productive.",
         body: [
           "Punctuality & Preparation: Arrive a few minutes early, review the agenda beforehand, and silence your mobile phone.",
           "Respectful Participation: Stay on topic, listen attentively when others speak, and avoid interrupting or side chats."
         ],
         closing: "When everyone respects these basic rules, meetings become much more efficient and enjoyable.",
-        expressions: [
-          "punctuality (守时)",
-          "review the agenda (提前看议程)",
-          "silence one's phone (手机静音)",
-          "stay on topic (紧扣主题)",
-          "productive discussion (高效讨论)",
-          "take minutes (做会议记录)"
-        ]
+        expr: ["punctuality (守时)", "review the agenda (提前看议程)", "silence one's phone (手机静音)", "stay on topic (紧扣主题)", "productive discussion (高效讨论)", "take minutes (做会议记录)"]
       },
       {
         id: 14,
-        text: "How can we provide good after-sales service?",
+        en: "How can we provide good after-sales service?",
+        zh: "我们如何提供良好的售后服务？",
         opening: "Good after-sales service is crucial for keeping customers satisfied and building a strong brand reputation.",
         body: [
           "Fast & Sincere Response: Handle customer complaints quickly with patience, empathy, and practical solutions.",
           "Proactive Follow-up: Check in after a purchase, provide clear warranties, and collect feedback to improve products."
         ],
         closing: "In conclusion, treating after-sales service as a long-term relationship turns buyers into loyal fans.",
-        expressions: [
-          "brand reputation (品牌声誉)",
-          "customer loyalty (客户忠诚度)",
-          "handle complaints (处理投诉)",
-          "prompt response (快速响应)",
-          "proactive follow-up (主动回访)",
-          "warranty policy (质保政策)"
-        ]
+        expr: ["brand reputation (品牌声誉)", "customer loyalty (客户忠诚度)", "handle complaints (处理投诉)", "prompt response (快速响应)", "proactive follow-up (主动回访)", "warranty policy (质保政策)"]
       },
       {
         id: 15,
-        text: "How to attract new customers?",
+        en: "How to attract new customers?",
+        zh: "如何吸引新客户？",
         opening: "In today's competitive market, attracting new customers requires a mix of high-quality products and smart marketing.",
         body: [
           "Digital Promotion & Value: Use social media to showcase benefits, and offer free trials or discounts to lower the barrier.",
           "Word-of-Mouth: Deliver great experiences to current clients and encourage referrals, as people trust friends' recommendations."
         ],
         closing: "By combining creative promotion with genuine value, a business can steadily expand its customer base.",
-        expressions: [
-          "competitive market (竞争激烈的市场)",
-          "word-of-mouth (口碑传播)",
-          "social media marketing (社交媒体营销)",
-          "free trial (免费试用)",
-          "customer base (客户群)",
-          "unique selling point (独特卖点)"
-        ]
+        expr: ["competitive market (竞争激烈的市场)", "word-of-mouth (口碑传播)", "social media marketing (社交媒体营销)", "free trial (免费试用)", "customer base (客户群)", "unique selling point (独特卖点)"]
       },
       {
         id: 16,
-        text: "Introduce the life story of a businessman you admire.",
+        en: "Introduce the life story of a businessman you admire.",
+        zh: "介绍一位你敬佩的商人的生平故事。",
         opening: "A businessman I deeply admire is Lei Jun, the founder of Xiaomi, whose journey is both inspiring and remarkable.",
         body: [
           "Early Career & Venture: Starting as a talented programmer at Kingsoft, he became CEO before founding Xiaomi in 2010.",
           "Achievements & Spirit: Despite fierce competition, he focused on quality at honest prices, building a global tech and EV brand."
         ],
         closing: "His perseverance and courage to innovate constantly motivate me to pursue my own dreams.",
-        expressions: [
-          "entrepreneur (企业家)",
-          "from scratch (白手起家)",
-          "perseverance (坚持不懈)",
-          "fierce competition (激烈竞争)",
-          "innovative spirit (创新精神)",
-          "role model (榜样)"
-        ]
+        expr: ["entrepreneur (企业家)", "from scratch (白手起家)", "perseverance (坚持不懈)", "fierce competition (激烈竞争)", "innovative spirit (创新精神)", "role model (榜样)"]
       }
     ];
+
+    const REFLECTION_TAGS = ["卡顿停顿", "超时/偏短", "词汇单一", "语法小错", "逻辑顺畅", "发音自信"];
 
     // =========================================================================
     // 2. STATE & PERSISTENCE
     // =========================================================================
-    const STORAGE_KEY = 'unit16_cet_oral_v2';
-    const TOTAL_LED_SEGS = 24;
-    const TOTAL_VU_SEGS = 12;
-
+    const STORAGE_KEY = 'voicedeck_cet3_v3';
     let state = {
       currentId: 1,
       prepTime: 0,
+      recEnabled: false,
       onlyUnmastered: true,
-      autoRecord: false,
-      muted: false,
+      sfxOn: true,
+      showTrans: false,
       filter: 'all',
-      totalSessions: 0,
-      progress: {} // { [id]: { status: 'unpracticed'|'review'|'mastered', score: null|1..10, note: '', count: 0 } }
+      totalRuns: 0,
+      progress: {} // { [id]: { status, score, acc, flu, note, count } }
     };
 
-    // Runtime timer & UI state
-    let timerPhase = 'idle'; // 'idle' | 'prep' | 'speaking' | 'paused' | 'finished'
-    let pausedFrom = null;
+    let timerPhase = 'idle'; // 'idle' | 'prep' | 'speaking' | 'finished'
     let remainingSec = 60;
-    let totalPhaseSec = 60;
-    let timerInterval = null;
+    let timerInt = null;
     let isRolling = false;
     let recentIds = [];
-    let currentMobileTab = 'viewDeck';
-    let currentDesktopRightTab = 'viewBank';
+    let mobileTab = 'viewDeck';
+    let desktopRightTab = 'viewBank';
 
-    // Audio & Recording runtime
+    // Audio & Recording
     let audioCtx = null;
     let mediaRecorder = null;
     let audioChunks = [];
     let isRecording = false;
     let activeStream = null;
-    let currentAudioUrl = null;
-    let analyserNode = null;
-    let vuAnimFrame = null;
+    let audioUrl = null;
+    let analyser = null;
+    let vuFrame = null;
+    let idlePulseInt = null;
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          state = { ...state, ...parsed };
-        }
-      } catch (e) { /* ignore */ }
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved) state = { ...state, ...saved };
+      } catch (e) {}
       QUESTIONS.forEach(q => {
         if (!state.progress[q.id]) {
-          state.progress[q.id] = { status: 'unpracticed', score: null, note: '', count: 0 };
+          state.progress[q.id] = { status: 'unpracticed', score: null, acc: 0, flu: 0, note: '', count: 0 };
         }
       });
     }
@@ -1906,307 +1980,285 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           currentId: state.currentId,
           prepTime: state.prepTime,
+          recEnabled: state.recEnabled,
           onlyUnmastered: state.onlyUnmastered,
-          autoRecord: state.autoRecord,
-          muted: state.muted,
-          totalSessions: state.totalSessions,
+          sfxOn: state.sfxOn,
+          showTrans: state.showTrans,
+          totalRuns: state.totalRuns,
           progress: state.progress
         }));
-      } catch (e) { /* ignore */ }
+      } catch (e) {}
     }
 
     // =========================================================================
-    // 3. WEB AUDIO API (Mechanical Clicks, Rolling Ticks & Exam Beeps)
+    // 3. SYNTHESIZED WEB AUDIO & HAPTICS
     // =========================================================================
-    function ensureAudioCtx() {
+    function ensureCtx() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       return audioCtx;
     }
 
-    function playSFX(type) {
-      if (state.muted) return;
-      const ctx = ensureAudioCtx();
+    function tactileFeedback(type = 'click') {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(type === 'start' ? 18 : 10); } catch (e) {}
+      }
+      if (!state.sfxOn) return;
+      const ctx = ensureCtx();
       if (!ctx) return;
       const now = ctx.currentTime;
 
       try {
         if (type === 'click') {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(1100, now);
-          osc.frequency.exponentialRampToValueAtTime(320, now + 0.025);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.03);
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(1050, now);
+          o.frequency.exponentialRampToValueAtTime(300, now + 0.022);
+          g.gain.setValueAtTime(0.065, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(now); o.stop(now + 0.028);
         } else if (type === 'tick') {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(820, now);
-          gain.gain.setValueAtTime(0.035, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.022);
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'square';
+          o.frequency.setValueAtTime(780, now);
+          g.gain.setValueAtTime(0.03, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(now); o.stop(now + 0.02);
         } else if (type === 'start') {
-          [660, 990].forEach((freq, i) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + i * 0.11);
-            gain.gain.setValueAtTime(0.001, now + i * 0.11);
-            gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.11 + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.24);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + i * 0.11);
-            osc.stop(now + i * 0.11 + 0.25);
+          [620, 930].forEach((f, i) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, now + i * 0.1);
+            g.gain.setValueAtTime(0.001, now + i * 0.1);
+            g.gain.exponentialRampToValueAtTime(0.12, now + i * 0.1 + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.22);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(now + i * 0.1); o.stop(now + i * 0.1 + 0.24);
           });
-        } else if (type === 'warn') {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(740, now);
-          gain.gain.setValueAtTime(0.11, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.24);
+        } else if (type === 'warn15') {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(740, now);
+          g.gain.setValueAtTime(0.11, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(now); o.stop(now + 0.28);
         } else if (type === 'finish') {
-          [523.25, 659.25, 783.99].forEach((freq, i) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + i * 0.09);
-            gain.gain.setValueAtTime(0.12, now + i * 0.09);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.45);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now + i * 0.09);
-            osc.stop(now + i * 0.09 + 0.46);
+          [587.33, 880].forEach((f, i) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, now + i * 0.14);
+            g.gain.setValueAtTime(0.12, now + i * 0.14);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.36);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(now + i * 0.14); o.stop(now + i * 0.14 + 0.38);
           });
         }
-      } catch (e) { /* ignore */ }
+      } catch (e) {}
     }
 
-    // Unlock audio on first touch/click for iOS Safari
-    document.addEventListener('pointerdown', () => ensureAudioCtx(), { once: true });
+    document.addEventListener('pointerdown', () => ensureCtx(), { once: true });
 
     // =========================================================================
-    // 4. DOM REFERENCES
+    // 4. DOM REFERENCES & STATIC BUILDERS
     // =========================================================================
     const $ = id => document.getElementById(id);
     const el = {
-      headerMastered: $('headerMastered'),
-      muteBtn: $('muteBtn'),
-      muteLabel: $('muteLabel'),
-
-      oledLed: $('oledLed'),
-      oledChannel: $('oledChannel'),
-      oledMasteryText: $('oledMasteryText'),
-      oledPracticeCount: $('oledPracticeCount'),
-      oledPrompt: $('oledPrompt'),
-      chronoDigits: $('chronoDigits'),
-      chronoModeText: $('chronoModeText'),
-      vuBars: $('vuBars'),
-      ledProgressTrack: $('ledProgressTrack'),
-      lblPhase1: $('lblPhase1'),
-      lblPhase2: $('lblPhase2'),
-      lblPhase3: $('lblPhase3'),
-
-      prepBtns: document.querySelectorAll('.seg-btn'),
-      onlyUnmasteredToggle: $('onlyUnmasteredToggle'),
-      drawBtn: $('drawBtn'),
-      startPauseBtn: $('startPauseBtn'),
-      startPauseLabel: $('startPauseLabel'),
-      startPauseTag: $('startPauseTag'),
-      resetBtn: $('resetBtn'),
-      recBtn: $('recBtn'),
-      recBtnLed: $('recBtnLed'),
-      recBtnText: $('recBtnText'),
-      hintToggleBtn: $('hintToggleBtn'),
-      hintBtnText: $('hintBtnText'),
-      autoRecToggle: $('autoRecToggle'),
-      recFormatLabel: $('recFormatLabel'),
-      recErrorMsg: $('recErrorMsg'),
-      audioWrap: $('audioWrap'),
-      audioPlayer: $('audioPlayer'),
-      clearAudioBtn: $('clearAudioBtn'),
-
-      hintDrawer: $('hintDrawer'),
-      hintChTag: $('hintChTag'),
-      hintOpening: $('hintOpening'),
-      hintBody: $('hintBody'),
-      hintClosing: $('hintClosing'),
-      hintExpressions: $('hintExpressions'),
-
-      filterPills: document.querySelectorAll('.filter-pill'),
-      bankCountLabel: $('bankCountLabel'),
-      bankList: $('bankList'),
-
-      statMastered: $('statMastered'),
-      statAvgScore: $('statAvgScore'),
-      statSessions: $('statSessions'),
-      logCurrentCh: $('logCurrentCh'),
-      logScoreBadge: $('logScoreBadge'),
-      logCurrentPrompt: $('logCurrentPrompt'),
-      scoreSlider: $('scoreSlider'),
-      sliderValueText: $('sliderValueText'),
-      masteryBtns: document.querySelectorAll('.mastery-btn'),
-      cueNotes: $('cueNotes'),
-
-      navTabs: document.querySelectorAll('.nav-tab'),
-      desktopTabBtns: document.querySelectorAll('.desktop-tab-btn'),
-      viewDeck: $('viewDeck'),
-      viewBank: $('viewBank'),
-      viewLog: $('viewLog'),
-
-      openResetModalBtn: $('openResetModalBtn'),
-      resetModal: $('resetModal'),
-      cancelResetBtn: $('cancelResetBtn'),
-      confirmResetBtn: $('confirmResetBtn'),
+      hdrMastered: $('hdrMastered'), sfxBtn: $('sfxBtn'), sfxLabel: $('sfxLabel'), rubricBtn: $('rubricBtn'),
+      oledLed: $('oledLed'), oledQIdx: $('oledQIdx'), oledStatusChip: $('oledStatusChip'), oledPhaseChip: $('oledPhaseChip'),
+      oledTimer: $('oledTimer'), oledSubCaption: $('oledSubCaption'), oledRecTag: $('oledRecTag'),
+      seg1: $('seg1'), seg2: $('seg2'), seg3: $('seg3'), fill1: $('fill1'), fill2: $('fill2'), fill3: $('fill3'),
+      lbl1: $('lbl1'), lbl2: $('lbl2'), lbl3: $('lbl3'), vuGrid: $('vuGrid'),
+      promptMasteryLed: $('promptMasteryLed'), promptMasteryText: $('promptMasteryText'), promptRunCount: $('promptRunCount'),
+      transToggleBtn: $('transToggleBtn'), cueOpenBtn: $('cueOpenBtn'), promptEn: $('promptEn'), promptZh: $('promptZh'),
+      recNotice: $('recNotice'), postStrip: $('postStrip'), audioRow: $('audioRow'), playPauseBtn: $('playPauseBtn'),
+      audioScrub: $('audioScrub'), audioCur: $('audioCur'), audioDur: $('audioDur'), hiddenAudio: $('hiddenAudio'),
+      quickEvalBtn: $('quickEvalBtn'), clearTakeBtn: $('clearTakeBtn'), quickNextBtn: $('quickNextBtn'),
+      prepOpts: document.querySelectorAll('.seg-opt'), recTogglePill: $('recTogglePill'), recPillLed: $('recPillLed'),
+      unmasteredPill: $('unmasteredPill'), drawBtn: $('drawBtn'), startStopBtn: $('startStopBtn'),
+      startStopLabel: $('startStopLabel'), startStopSub: $('startStopSub'), resetBtn: $('resetBtn'),
+      filterBtns: document.querySelectorAll('.filter-btn'), cntAll: $('cntAll'), cntUnp: $('cntUnp'), cntRev: $('cntRev'), cntMas: $('cntMas'),
+      bankList: $('bankList'), statMastered: $('statMastered'), statAvg: $('statAvg'), statRuns: $('statRuns'),
+      prevQBtn: $('prevQBtn'), nextQBtn: $('nextQBtn'), logQIdx: $('logQIdx'), logQTitle: $('logQTitle'),
+      scoreReadout: $('scoreReadout'), bandBadge: $('bandBadge'), scoreSlider: $('scoreSlider'),
+      dimAcc: $('dimAcc'), dimFlu: $('dimFlu'), masteryOpts: document.querySelectorAll('.m-opt'),
+      tagCloud: $('tagCloud'), noteInput: $('noteInput'),
+      deskCueIdx: $('deskCueIdx'), deskCueBody: $('deskCueBody'),
+      cueSheet: $('cueSheet'), sheetCueIdx: $('sheetCueIdx'), sheetCueBody: $('sheetCueBody'), closeCueSheetBtn: $('closeCueSheetBtn'),
+      rubricModal: $('rubricModal'), closeRubricBtn: $('closeRubricBtn'),
+      resetAllBtn: $('resetAllBtn'), resetModal: $('resetModal'), cancelResetBtn: $('cancelResetBtn'), confirmResetBtn: $('confirmResetBtn'),
+      dockTabs: document.querySelectorAll('.dock-tab'), dTabBtns: document.querySelectorAll('.d-tab-btn'),
+      viewDeck: $('viewDeck'), viewBank: $('viewBank'), viewLog: $('viewLog'), viewCueDesktop: $('viewCueDesktop'),
       toast: $('toast')
     };
 
-    // Build static LED segments
-    function buildLedGrids() {
-      el.ledProgressTrack.innerHTML = Array.from({ length: TOTAL_LED_SEGS }, () => `<div class="led-seg"></div>`).join('');
-      el.vuBars.innerHTML = Array.from({ length: TOTAL_VU_SEGS }, () => `<div class="vu-seg"></div>`).join('');
+    function buildStaticParts() {
+      el.vuGrid.innerHTML = Array.from({ length: 16 }, () => `<div class="vu-bar"></div>`).join('');
+      [el.dimAcc, el.dimFlu].forEach(box => {
+        box.innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="dot-btn" data-val="${n}" aria-label="${n}分"></button>`).join('');
+      });
+      el.tagCloud.innerHTML = REFLECTION_TAGS.map(t => `<button type="button" class="ref-tag" data-tag="${t}">${t}</button>`).join('');
     }
 
-    // =========================================================================
-    // 5. TOAST & RESPONSIVE TAB MANAGEMENT
-    // =========================================================================
-    let toastTimer = null;
+    let toastT = null;
     function showToast(msg) {
       el.toast.textContent = msg;
       el.toast.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+      clearTimeout(toastT);
+      toastT = setTimeout(() => el.toast.classList.remove('show'), 2100);
     }
 
-    function applyTabVisibility() {
-      const isDesktop = window.innerWidth >= 900;
-      if (isDesktop) {
+    // =========================================================================
+    // 5. RESPONSIVE TABS
+    // =========================================================================
+    function syncTabs() {
+      const isDesk = window.innerWidth >= 920;
+      if (isDesk) {
         el.viewDeck.classList.add('active');
-        el.viewBank.classList.toggle('active', currentDesktopRightTab === 'viewBank');
-        el.viewLog.classList.toggle('active', currentDesktopRightTab === 'viewLog');
-        el.desktopTabBtns.forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.dtab === currentDesktopRightTab);
-        });
+        el.viewBank.classList.toggle('active', desktopRightTab === 'viewBank');
+        el.viewLog.classList.toggle('active', desktopRightTab === 'viewLog');
+        el.viewCueDesktop.classList.toggle('active', desktopRightTab === 'viewCueDesktop');
+        el.dTabBtns.forEach(b => b.classList.toggle('active', b.dataset.dtab === desktopRightTab));
       } else {
-        el.viewDeck.classList.toggle('active', currentMobileTab === 'viewDeck');
-        el.viewBank.classList.toggle('active', currentMobileTab === 'viewBank');
-        el.viewLog.classList.toggle('active', currentMobileTab === 'viewLog');
-        el.navTabs.forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.tab === currentMobileTab);
-        });
+        el.viewDeck.classList.toggle('active', mobileTab === 'viewDeck');
+        el.viewBank.classList.toggle('active', mobileTab === 'viewBank');
+        el.viewLog.classList.toggle('active', mobileTab === 'viewLog');
+        el.viewCueDesktop.classList.remove('active');
+        el.dockTabs.forEach(b => b.classList.toggle('active', b.dataset.tab === mobileTab));
       }
     }
 
     // =========================================================================
     // 6. RENDERING
     // =========================================================================
-    function statusLabel(st) {
-      if (st === 'mastered') return '已掌握';
-      if (st === 'review') return '需加强';
-      return '未练';
+    function statusText(st) { return st === 'mastered' ? '已掌握' : st === 'review' ? '需加强' : '未练'; }
+    function statusLed(st)  { return st === 'mastered' ? 'emerald' : st === 'review' ? 'amber' : ''; }
+    function bandText(s) {
+      if (typeof s !== 'number') return '未打分';
+      if (s >= 8.5) return '8.5+ 优秀';
+      if (s >= 7.0) return '7.0–8.0 良好';
+      if (s >= 6.0) return '6.0–6.5 及格';
+      return '<6.0 需加强';
     }
 
-    function statusLedClass(st) {
-      if (st === 'mastered') return 'emerald';
-      if (st === 'review') return 'amber';
-      return '';
+    function buildCueHTML(q) {
+      return `
+        <div class="cue-stage">
+          <div class="cue-stage-lbl">0–15s · 开篇亮观点 (OPENING)</div>
+          <p>${q.opening}</p>
+        </div>
+        <div class="cue-stage">
+          <div class="cue-stage-lbl">15–45s · 核心展开 (BODY POINTS)</div>
+          <ul>${q.body.map(b => `<li>${b}</li>`).join('')}</ul>
+        </div>
+        <div class="cue-stage">
+          <div class="cue-stage-lbl">45–60s · 总结收尾 (CLOSING)</div>
+          <p>${q.closing}</p>
+        </div>
+        <div>
+          <div class="mono-micro" style="color:var(--ink-micro); margin-bottom:6px;">HIGH-SCORE EXPRESSIONS // 6个高分表达</div>
+          <div class="expr-list">${q.expr.map(e => `<span class="expr-chip">${e}</span>`).join('')}</div>
+        </div>
+      `;
     }
 
-    function renderStats() {
+    function renderTelemetry() {
       const vals = Object.values(state.progress);
-      const mastered = vals.filter(p => p.status === 'mastered').length;
-      const scored = vals.filter(p => typeof p.score === 'number');
-      const avg = scored.length > 0
-        ? (scored.reduce((a, b) => a + b.score, 0) / scored.length).toFixed(1)
-        : '--';
+      const unp = vals.filter(v => v.status === 'unpracticed').length;
+      const rev = vals.filter(v => v.status === 'review').length;
+      const mas = vals.filter(v => v.status === 'mastered').length;
+      const scored = vals.filter(v => typeof v.score === 'number');
+      const avg = scored.length ? (scored.reduce((a, b) => a + b.score, 0) / scored.length).toFixed(1) : '--';
 
-      el.headerMastered.textContent = `${mastered}/16`;
-      el.statMastered.textContent = `${mastered}/16`;
-      el.statAvgScore.textContent = avg;
-      el.statSessions.textContent = state.totalSessions;
-      el.muteLabel.textContent = state.muted ? 'SFX OFF' : 'SFX ON';
-      el.muteLabel.style.color = state.muted ? '#8D939B' : '#181A1C';
+      el.hdrMastered.textContent = `${String(mas).padStart(2, '0')}/16`;
+      el.statMastered.textContent = `${mas}/16`;
+      el.statAvg.textContent = avg;
+      el.statRuns.textContent = state.totalRuns;
+      el.cntAll.textContent = 16;
+      el.cntUnp.textContent = unp;
+      el.cntRev.textContent = rev;
+      el.cntMas.textContent = mas;
+
+      el.sfxLabel.textContent = state.sfxOn ? 'SFX' : 'MUTE';
+      el.sfxLabel.style.opacity = state.sfxOn ? '1' : '0.45';
     }
 
-    function renderCurrentQuestion() {
-      const q = QUESTIONS.find(item => item.id === state.currentId) || QUESTIONS[0];
-      const prog = state.progress[q.id];
-      const chStr = `CH-${String(q.id).padStart(2, '0')}`;
+    function renderQuestion() {
+      const q = QUESTIONS.find(x => x.id === state.currentId) || QUESTIONS[0];
+      const p = state.progress[q.id];
+      const qTag = `Q${String(q.id).padStart(2, '0')}`;
 
-      // OLED
-      el.oledChannel.textContent = `${chStr} / 16`;
-      el.oledMasteryText.textContent = statusLabel(prog.status);
-      el.oledPracticeCount.textContent = `${prog.count}x`;
-      el.oledPrompt.textContent = q.text;
+      el.oledQIdx.textContent = `${qTag} / 16`;
+      el.promptMasteryLed.className = `led ${statusLed(p.status)}`;
+      el.promptMasteryText.textContent = statusText(p.status);
+      el.promptRunCount.textContent = `×${p.count}`;
+      el.promptEn.textContent = q.en;
+      el.promptZh.textContent = q.zh;
+      el.promptZh.classList.toggle('show', state.showTrans);
+      el.transToggleBtn.classList.toggle('active', state.showTrans);
 
-      // Hint Drawer
-      el.hintChTag.textContent = chStr;
-      el.hintOpening.textContent = q.opening;
-      el.hintBody.innerHTML = q.body.map(b => `<li>${b}</li>`).join('');
-      el.hintClosing.textContent = q.closing;
-      el.hintExpressions.innerHTML = q.expressions.map(ex => `<span class="expr-chip">${ex}</span>`).join('');
+      // Cue content (both sheet & desktop tab)
+      const cueHtml = buildCueHTML(q);
+      el.sheetCueIdx.textContent = qTag;
+      el.sheetCueBody.innerHTML = cueHtml;
+      el.deskCueIdx.textContent = qTag;
+      el.deskCueBody.innerHTML = cueHtml;
 
-      // Log Tab Current Eval
-      el.logCurrentCh.textContent = `CURRENT EVAL // ${chStr}`;
-      el.logCurrentPrompt.textContent = q.text;
-      el.logScoreBadge.textContent = prog.score ? `${prog.score} / 10 分` : '未打分';
-      el.sliderValueText.textContent = prog.score ? `${prog.score} / 10` : '-- / 10';
-      el.scoreSlider.value = prog.score || 8;
-      el.cueNotes.value = prog.note || '';
+      // Log tab
+      el.logQIdx.textContent = `${qTag} / 16`;
+      el.logQTitle.textContent = q.en;
+      el.scoreReadout.textContent = typeof p.score === 'number' ? p.score.toFixed(1) : '--';
+      el.bandBadge.textContent = bandText(p.score);
+      el.scoreSlider.value = typeof p.score === 'number' ? p.score : 7.5;
+      el.noteInput.value = p.note || '';
 
-      el.masteryBtns.forEach(btn => {
-        const st = btn.dataset.status;
-        btn.className = 'mastery-btn';
-        if (st === prog.status) {
-          btn.classList.add(`active-${st}`);
-        }
+      // Sub-dimension dots
+      [el.dimAcc, el.dimFlu].forEach(box => {
+        const key = box.dataset.dim;
+        const val = p[key] || 0;
+        box.querySelectorAll('.dot-btn').forEach(btn => {
+          btn.classList.toggle('filled', Number(btn.dataset.val) <= val);
+        });
       });
 
-      renderBankList();
+      // Mastery switch
+      el.masteryOpts.forEach(btn => {
+        btn.className = 'm-opt';
+        if (btn.dataset.status === p.status) btn.classList.add(`active-${p.status}`);
+      });
+
+      // Reflection tags active state
+      el.tagCloud.querySelectorAll('.ref-tag').forEach(btn => {
+        btn.classList.toggle('active', (p.note || '').includes(btn.dataset.tag));
+      });
+
+      renderBank();
     }
 
-    function renderBankList() {
-      const list = QUESTIONS.filter(q => state.filter === 'all' || state.progress[q.id].status === state.filter);
-      el.bankCountLabel.textContent = `${list.length} / 16`;
-
-      if (list.length === 0) {
-        el.bankList.innerHTML = `<div style="padding:28px 12px; text-align:center; font-size:12px; color:#71767C;">当前筛选下暂无题目</div>`;
+    function renderBank() {
+      const items = QUESTIONS.filter(q => state.filter === 'all' || state.progress[q.id].status === state.filter);
+      if (!items.length) {
+        el.bankList.innerHTML = `<div style="padding:32px 12px; text-align:center; font-size:12px; color:var(--ink-micro);">当前筛选下暂无题目</div>`;
         return;
       }
-
-      el.bankList.innerHTML = list.map(q => {
-        const prog = state.progress[q.id];
-        const isCurrent = q.id === state.currentId;
+      el.bankList.innerHTML = items.map(q => {
+        const p = state.progress[q.id];
         return `
-          <button type="button" class="bank-item ${isCurrent ? 'current' : ''}" data-qid="${q.id}">
-            <div class="bank-ch">
-              <span class="bank-ch-num">${String(q.id).padStart(2, '0')}</span>
-              <span class="led ${statusLedClass(prog.status)}"></span>
+          <button type="button" class="bank-row ${q.id === state.currentId ? 'current' : ''}" data-qid="${q.id}">
+            <div class="bank-idx">
+              <span class="bank-num">${String(q.id).padStart(2, '0')}</span>
+              <span class="led ${statusLed(p.status)}"></span>
             </div>
-            <div class="bank-body">
-              <p class="bank-q-text">${q.text}</p>
+            <div class="bank-content">
+              <p class="bank-en">${q.en}</p>
               <div class="bank-meta">
-                <span>${statusLabel(prog.status)}</span>
-                ${prog.score ? `<span style="color:var(--safety-orange); font-weight:700;">${prog.score}分</span>` : ''}
-                ${prog.count > 0 ? `<span>· ${prog.count}次</span>` : ''}
+                <span>${statusText(p.status)}</span>
+                ${typeof p.score === 'number' ? `<span style="color:var(--orange); font-weight:700;">${p.score.toFixed(1)}分</span>` : ''}
+                <span>×${p.count}</span>
               </div>
             </div>
           </button>
@@ -2214,535 +2266,550 @@
       }).join('');
     }
 
-    function formatMMSS(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
 
-    function updateChronoUI() {
-      el.chronoDigits.textContent = formatMMSS(remainingSec);
-      el.chronoDigits.className = 'chrono-digits';
-      el.lblPhase1.className = 'phase-lbl';
-      el.lblPhase2.className = 'phase-lbl';
-      el.lblPhase3.className = 'phase-lbl';
+    function updateOLED() {
+      el.oledTimer.textContent = fmtTime(remainingSec);
+      el.oledTimer.className = 'oled-timer';
+      el.oledStatusChip.className = 'oled-chip';
+      el.oledPhaseChip.className = 'oled-chip';
+      [el.seg1, el.seg2, el.seg3].forEach(s => s.className = 'tri-seg');
+      [el.lbl1, el.lbl2, el.lbl3].forEach(l => l.className = '');
 
-      const segs = el.ledProgressTrack.children;
-      const ratio = totalPhaseSec > 0 ? (remainingSec / totalPhaseSec) : 0;
-      const litCount = Math.ceil(ratio * TOTAL_LED_SEGS);
+      el.oledRecTag.textContent = isRecording ? '● REC LIVE' : (state.recEnabled ? 'MIC ARMED' : 'MIC IDLE');
+      el.oledRecTag.style.color = isRecording ? 'var(--crimson)' : 'var(--oled-dim)';
 
-      let litClass = 'lit-orange';
-
-      if (timerPhase === 'prep' || (timerPhase === 'paused' && pausedFrom === 'prep')) {
-        el.chronoDigits.classList.add('phase-prep');
-        el.chronoModeText.textContent = timerPhase === 'paused' ? 'PREP · PAUSED' : 'PREP · 准备思考';
-        el.chronoModeText.style.color = 'var(--amber)';
+      if (timerPhase === 'prep') {
+        el.oledTimer.classList.add('prep');
         el.oledLed.className = 'led amber pulse';
-        litClass = 'lit-amber';
-      } else if (timerPhase === 'speaking' || (timerPhase === 'paused' && pausedFrom === 'speaking')) {
+        el.oledStatusChip.textContent = 'PREP';
+        el.oledStatusChip.classList.add('prep');
+        el.oledPhaseChip.textContent = 'THINK';
+        el.oledSubCaption.textContent = `PREPARING (${state.prepTime}S)`;
+        const pct = state.prepTime > 0 ? ((state.prepTime - remainingSec) / state.prepTime) * 100 : 100;
+        [el.seg1, el.seg2, el.seg3].forEach(s => s.classList.add('prep-mode'));
+        el.fill1.style.width = `${Math.min(100, pct * 3)}%`;
+        el.fill2.style.width = `${Math.max(0, Math.min(100, (pct - 33.3) * 3))}%`;
+        el.fill3.style.width = `${Math.max(0, Math.min(100, (pct - 66.6) * 3))}%`;
+      } else if (timerPhase === 'speaking') {
+        const elapsed = 60 - remainingSec;
+        el.oledStatusChip.textContent = 'ON AIR';
+        el.oledStatusChip.classList.add('on-air');
+
+        // 3-segment fill: 0-15s, 15-45s, 45-60s
+        el.fill1.style.width = `${Math.min(100, (elapsed / 15) * 100)}%`;
+        el.fill2.style.width = `${Math.max(0, Math.min(100, ((elapsed - 15) / 30) * 100))}%`;
+        el.fill3.style.width = `${Math.max(0, Math.min(100, ((elapsed - 45) / 15) * 100))}%`;
+
         if (remainingSec <= 15) {
-          el.chronoDigits.classList.add('phase-warn');
-          el.chronoModeText.textContent = timerPhase === 'paused' ? 'PAUSED · 收尾' : 'FINAL 15S · 总结收尾';
-          el.chronoModeText.style.color = 'var(--crimson)';
+          el.oledTimer.classList.add('warn');
           el.oledLed.className = 'led crimson pulse';
-          el.lblPhase3.classList.add('active-warn');
-          litClass = 'lit-crimson';
+          el.oledPhaseChip.textContent = 'CLOSING';
+          el.oledPhaseChip.classList.add('on-air');
+          el.oledSubCaption.textContent = 'FINAL 15S · 总结收尾';
+          el.seg3.classList.add('warn-mode');
+          el.lbl3.classList.add('warn');
         } else if (remainingSec <= 45) {
-          el.chronoModeText.textContent = timerPhase === 'paused' ? 'PAUSED · 展开' : 'SPEAKING · 核心论点';
-          el.chronoModeText.style.color = 'var(--safety-orange)';
-          el.oledLed.className = isRecording ? 'led crimson pulse' : 'led orange';
-          el.lblPhase2.classList.add('active');
-          litClass = 'lit-orange';
+          el.oledLed.className = isRecording ? 'led crimson pulse' : 'led orange pulse';
+          el.oledPhaseChip.textContent = 'BODY';
+          el.oledSubCaption.textContent = '15-45S · 核心展开';
+          el.lbl2.classList.add('active');
         } else {
-          el.chronoModeText.textContent = timerPhase === 'paused' ? 'PAUSED · 开篇' : 'SPEAKING · 开篇亮观点';
-          el.chronoModeText.style.color = 'var(--safety-orange)';
-          el.oledLed.className = isRecording ? 'led crimson pulse' : 'led orange';
-          el.lblPhase1.classList.add('active');
-          litClass = 'lit-orange';
+          el.oledLed.className = isRecording ? 'led crimson pulse' : 'led orange pulse';
+          el.oledPhaseChip.textContent = 'OPENING';
+          el.oledSubCaption.textContent = '0-15S · 开篇亮观点';
+          el.lbl1.classList.add('active');
         }
       } else if (timerPhase === 'finished') {
-        el.chronoDigits.classList.add('phase-done');
-        el.chronoModeText.textContent = 'DONE · 1分钟完成';
-        el.chronoModeText.style.color = 'var(--emerald)';
+        el.oledTimer.classList.add('done');
         el.oledLed.className = 'led emerald';
-        litClass = 'lit-emerald';
+        el.oledStatusChip.textContent = 'COMPLETE';
+        el.oledStatusChip.classList.add('done');
+        el.oledPhaseChip.textContent = 'DONE';
+        el.oledSubCaption.textContent = '1-MIN COMPLETE';
+        [el.seg1, el.seg2, el.seg3].forEach(s => s.classList.add('done-mode'));
+        el.fill1.style.width = el.fill2.style.width = el.fill3.style.width = '100%';
       } else {
-        el.chronoModeText.textContent = state.prepTime > 0 ? `READY · ${state.prepTime}S PREP + 60S` : '60S CHRONO · READY';
-        el.chronoModeText.style.color = 'var(--oled-silver)';
-        el.oledLed.className = isRecording ? 'led crimson pulse' : 'led emerald';
+        el.oledLed.className = 'led emerald';
+        el.oledStatusChip.textContent = 'STANDBY';
+        el.oledPhaseChip.textContent = state.prepTime > 0 ? `${state.prepTime}S+60S` : '60S';
+        el.oledSubCaption.textContent = '1-MIN MONOLOGUE';
+        el.fill1.style.width = el.fill2.style.width = el.fill3.style.width = '0%';
       }
 
-      // Light up LED segments
-      for (let i = 0; i < TOTAL_LED_SEGS; i++) {
-        segs[i].className = 'led-seg';
-        if (timerPhase === 'finished') {
-          segs[i].classList.add('lit-emerald');
-        } else if (i < litCount) {
-          segs[i].classList.add(litClass);
-        }
-      }
-
-      // Start/Pause button text
-      const running = timerPhase === 'prep' || timerPhase === 'speaking';
-      if (running) {
-        el.startPauseLabel.textContent = '暂停计时';
-        el.startPauseTag.textContent = 'PAUSE';
-      } else if (timerPhase === 'paused') {
-        el.startPauseLabel.textContent = '继续计时';
-        el.startPauseTag.textContent = 'RESUME';
-      } else if (timerPhase === 'finished') {
-        el.startPauseLabel.textContent = '重新开始';
-        el.startPauseTag.textContent = 'RESTART';
-      } else {
-        el.startPauseLabel.textContent = '开始模拟';
-        el.startPauseTag.textContent = state.prepTime > 0 ? `PREP ${state.prepTime}S` : 'START 60S';
-      }
+      // Primary START/STOP button state
+      const active = timerPhase === 'prep' || timerPhase === 'speaking';
+      el.startStopBtn.className = active ? 'keycap keycap-stop' : 'keycap keycap-orange';
+      el.startStopLabel.textContent = active ? '停止作答' : (timerPhase === 'finished' ? '再来一次' : '开始作答');
+      el.startStopSub.textContent = active ? 'STOP' : 'START';
+      el.resetBtn.classList.toggle('visible', active || timerPhase === 'finished');
     }
 
     // =========================================================================
-    // 7. CHRONOMETER LOGIC
+    // 7. TIMER & RUN ENGINE
     // =========================================================================
     function clearTimer() {
-      if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-      }
+      if (timerInt) { clearInterval(timerInt); timerInt = null; }
     }
 
-    function resetTimer() {
+    function resetDeck() {
       clearTimer();
       timerPhase = 'idle';
-      pausedFrom = null;
       remainingSec = 60;
-      totalPhaseSec = 60;
-      updateChronoUI();
+      if (isRecording) stopRecording();
+      updateOLED();
     }
 
-    function enterSpeakingPhase() {
+    function beginSpeaking() {
       timerPhase = 'speaking';
       remainingSec = 60;
-      totalPhaseSec = 60;
-      playSFX('start');
-      updateChronoUI();
-      if (state.autoRecord && !isRecording) {
-        startRecording();
-      }
+      tactileFeedback('start');
+      if (state.recEnabled && !isRecording) startRecording();
+      updateOLED();
     }
 
-    function onTick() {
+    function tick() {
       if (remainingSec > 0) {
         remainingSec--;
-
         if (timerPhase === 'speaking' && remainingSec === 15) {
-          playSFX('warn');
+          tactileFeedback('warn15');
         }
-
         if (remainingSec === 0) {
           if (timerPhase === 'prep') {
-            enterSpeakingPhase();
+            beginSpeaking();
             return;
           } else if (timerPhase === 'speaking') {
             clearTimer();
             timerPhase = 'finished';
-            playSFX('finish');
+            tactileFeedback('finish');
             if (isRecording) stopRecording();
 
-            state.totalSessions += 1;
-            const prog = state.progress[state.currentId];
-            prog.count += 1;
-            if (prog.status === 'unpracticed') prog.status = 'review';
+            state.totalRuns += 1;
+            const p = state.progress[state.currentId];
+            p.count += 1;
+            if (p.status === 'unpracticed') p.status = 'review';
             saveState();
-            renderStats();
-            renderCurrentQuestion();
-            showToast('1分钟时间到！可回放录音或前往自评');
+            renderTelemetry();
+            renderQuestion();
+            el.postStrip.classList.add('show');
+            showToast('1分钟完成！可回放录音或立即自评');
           }
         }
-        updateChronoUI();
+        updateOLED();
       }
     }
 
-    function toggleStartPause() {
-      playSFX('click');
-      if (timerPhase === 'idle' || timerPhase === 'finished') {
+    function toggleRun() {
+      if (timerPhase === 'prep' || timerPhase === 'speaking') {
+        tactileFeedback('click');
         clearTimer();
+        timerPhase = 'idle';
+        remainingSec = 60;
+        if (isRecording) stopRecording();
+        updateOLED();
+      } else {
+        clearTimer();
+        el.recNotice.classList.remove('show');
         if (state.prepTime > 0) {
+          tactileFeedback('click');
           timerPhase = 'prep';
           remainingSec = state.prepTime;
-          totalPhaseSec = state.prepTime;
-          updateChronoUI();
+          updateOLED();
         } else {
-          enterSpeakingPhase();
+          beginSpeaking();
         }
-        timerInterval = setInterval(onTick, 1000);
-      } else if (timerPhase === 'prep' || timerPhase === 'speaking') {
-        clearTimer();
-        pausedFrom = timerPhase;
-        timerPhase = 'paused';
-        updateChronoUI();
-      } else if (timerPhase === 'paused') {
-        timerPhase = pausedFrom || 'speaking';
-        pausedFrom = null;
-        updateChronoUI();
-        timerInterval = setInterval(onTick, 1000);
+        timerInt = setInterval(tick, 1000);
       }
     }
 
     // =========================================================================
-    // 8. RANDOM DRAW (Mechanical Rolling Animation)
+    // 8. RANDOM DRAW
     // =========================================================================
-    function pickNextId() {
-      let pool = QUESTIONS.map(q => q.id);
-      if (state.onlyUnmastered) {
-        const unmastered = QUESTIONS.filter(q => state.progress[q.id].status !== 'mastered').map(q => q.id);
-        if (unmastered.length > 0) pool = unmastered;
-      }
-      const fresh = pool.filter(id => id !== state.currentId && !recentIds.includes(id));
-      const candidates = fresh.length > 0 ? fresh : pool.filter(id => id !== state.currentId);
-      const finalPool = candidates.length > 0 ? candidates : pool;
-      const picked = finalPool[Math.floor(Math.random() * finalPool.length)];
-      recentIds.push(picked);
-      if (recentIds.length >= Math.min(pool.length, 7)) recentIds.shift();
-      return picked;
-    }
-
-    function triggerRandomDraw() {
+    function drawRandom() {
       if (isRolling) return;
       isRolling = true;
-      resetTimer();
-      if (isRecording) stopRecording();
+      resetDeck();
+      el.postStrip.classList.remove('show');
 
-      // Collapse hint drawer for fresh test
-      el.hintDrawer.classList.remove('open');
-      el.hintBtnText.textContent = '思路提示';
+      let pool = QUESTIONS.map(q => q.id);
+      if (state.onlyUnmastered) {
+        const unm = QUESTIONS.filter(q => state.progress[q.id].status !== 'mastered').map(q => q.id);
+        if (unm.length) pool = unm;
+      }
+      const fresh = pool.filter(id => id !== state.currentId && !recentIds.includes(id));
+      const cands = fresh.length ? fresh : pool.filter(id => id !== state.currentId);
+      const targetId = (cands.length ? cands : pool)[Math.floor(Math.random() * (cands.length ? cands.length : pool.length))];
+      recentIds.push(targetId);
+      if (recentIds.length >= Math.min(pool.length, 7)) recentIds.shift();
 
-      const targetId = pickNextId();
-      el.oledPrompt.classList.add('rolling');
-
+      el.promptEn.classList.add('rolling');
       let step = 0;
-      const rollInt = setInterval(() => {
-        const randQ = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
-        el.oledChannel.textContent = `CH-${String(randQ.id).padStart(2, '0')} / 16`;
-        el.oledPrompt.textContent = randQ.text;
-        playSFX('tick');
-        step++;
-
-        if (step >= 8) {
-          clearInterval(rollInt);
-          el.oledPrompt.classList.remove('rolling');
+      const rInt = setInterval(() => {
+        const rq = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+        el.oledQIdx.textContent = `Q${String(rq.id).padStart(2, '0')} / 16`;
+        el.promptEn.textContent = rq.en;
+        tactileFeedback('tick');
+        if (++step >= 7) {
+          clearInterval(rInt);
+          el.promptEn.classList.remove('rolling');
           state.currentId = targetId;
           saveState();
-          renderCurrentQuestion();
-          playSFX('click');
+          renderQuestion();
+          tactileFeedback('click');
           isRolling = false;
         }
-      }, 60);
+      }, 55);
     }
 
     // =========================================================================
-    // 9. MOBILE-COMPATIBLE VOICE RECORDER & LIVE LED LEVEL METER
+    // 9. CROSS-BROWSER RECORDING & 16-BAR LED VU METER
     // =========================================================================
-    function getSupportedMimeType() {
+    function pickMime() {
       if (typeof MediaRecorder === 'undefined') return '';
-      const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
-      for (const t of types) {
-        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
+      for (const m of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
       }
       return '';
     }
 
-    function resetVUMeter() {
-      if (vuAnimFrame) {
-        cancelAnimationFrame(vuAnimFrame);
-        vuAnimFrame = null;
-      }
-      const bars = el.vuBars.children;
-      for (let i = 0; i < bars.length; i++) bars[i].className = 'vu-seg';
+    function startIdlePulse() {
+      stopIdlePulse();
+      let idx = 0;
+      const bars = el.vuGrid.children;
+      idlePulseInt = setInterval(() => {
+        if (isRecording) return;
+        for (let i = 0; i < bars.length; i++) bars[i].className = 'vu-bar';
+        bars[idx % 16].classList.add('idle-pulse');
+        bars[(idx + 1) % 16].classList.add('idle-pulse');
+        idx++;
+      }, 180);
+    }
+    function stopIdlePulse() {
+      if (idlePulseInt) { clearInterval(idlePulseInt); idlePulseInt = null; }
     }
 
     function startVUMeter(stream) {
-      const ctx = ensureAudioCtx();
+      const ctx = ensureCtx();
       if (!ctx) return;
       try {
-        const source = ctx.createMediaStreamSource(stream);
-        analyserNode = ctx.createAnalyser();
-        analyserNode.fftSize = 256;
-        source.connect(analyserNode);
+        const src = ctx.createMediaStreamSource(stream);
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const bars = el.vuGrid.children;
 
-        const dataArray = new Uint8Array(analyserNode.frequencyBinCount);
-        const bars = el.vuBars.children;
-
-        function drawVU() {
-          if (!isRecording) {
-            resetVUMeter();
-            return;
-          }
-          analyserNode.getByteFrequencyData(dataArray);
+        function loop() {
+          if (!isRecording) return;
+          analyser.getByteFrequencyData(data);
           let sum = 0;
-          for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
-          const avg = sum / dataArray.length;
-          const level = Math.min(TOTAL_VU_SEGS, Math.round((avg / 110) * TOTAL_VU_SEGS));
-
-          for (let i = 0; i < TOTAL_VU_SEGS; i++) {
-            bars[i].className = 'vu-seg';
-            if (i < level) {
-              if (i >= 10) bars[i].classList.add('on-red');
-              else if (i >= 7) bars[i].classList.add('on-amber');
-              else bars[i].classList.add('on-green');
-            }
+          for (let i = 0; i < data.length; i++) sum += data[i];
+          const lvl = Math.min(16, Math.round((sum / data.length / 95) * 16));
+          for (let i = 0; i < 16; i++) {
+            bars[i].className = 'vu-bar';
+            if (i < lvl) bars[i].classList.add(i >= 13 ? 'r' : i >= 9 ? 'a' : 'g');
           }
-          vuAnimFrame = requestAnimationFrame(drawVU);
+          vuFrame = requestAnimationFrame(loop);
         }
-        drawVU();
-      } catch (e) { /* ignore VU errors */ }
-    }
-
-    function updateRecUI() {
-      if (isRecording) {
-        el.recBtnLed.className = 'led crimson pulse';
-        el.recBtnText.textContent = '停止';
-      } else {
-        el.recBtnLed.className = 'led';
-        el.recBtnText.textContent = '录音';
-      }
-      updateChronoUI();
+        loop();
+      } catch (e) {}
     }
 
     async function startRecording() {
-      el.recErrorMsg.style.display = 'none';
+      el.recNotice.classList.remove('show');
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-        el.recErrorMsg.textContent = '当前浏览器不支持录音功能，你仍可正常使用 60 秒倒计时练习。';
-        el.recErrorMsg.style.display = 'block';
+        el.recNotice.textContent = '当前浏览器不支持录音，你仍可正常使用 60 秒倒计时与提示卡。';
+        el.recNotice.classList.add('show');
         return;
       }
-
       try {
         activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mimeType = getSupportedMimeType();
-        const options = mimeType ? { mimeType } : undefined;
-        mediaRecorder = new MediaRecorder(activeStream, options);
+        const mime = pickMime();
+        mediaRecorder = new MediaRecorder(activeStream, mime ? { mimeType: mime } : undefined);
         audioChunks = [];
-
-        el.recFormatLabel.textContent = mimeType ? mimeType.split(';')[0].toUpperCase() : 'LOCAL REC';
-
-        mediaRecorder.ondataavailable = e => {
-          if (e.data && e.data.size > 0) audioChunks.push(e.data);
-        };
-
+        mediaRecorder.ondataavailable = e => { if (e.data && e.data.size) audioChunks.push(e.data); };
         mediaRecorder.onstop = () => {
-          const finalType = mediaRecorder.mimeType || mimeType || 'audio/webm';
-          const blob = new Blob(audioChunks, { type: finalType });
-          if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
-          currentAudioUrl = URL.createObjectURL(blob);
-          el.audioPlayer.src = currentAudioUrl;
-          el.audioWrap.style.display = 'block';
-
-          if (activeStream) {
-            activeStream.getTracks().forEach(t => t.stop());
-            activeStream = null;
-          }
-          resetVUMeter();
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || mime || 'audio/webm' });
+          if (audioUrl) URL.revokeObjectURL(audioUrl);
+          audioUrl = URL.createObjectURL(blob);
+          el.hiddenAudio.src = audioUrl;
+          el.audioRow.style.display = 'flex';
+          el.postStrip.classList.add('show');
+          el.playPauseBtn.textContent = '▶';
+          el.audioScrub.value = 0;
+          el.audioCur.textContent = '00:00';
+          if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
         };
-
         mediaRecorder.start();
         isRecording = true;
         startVUMeter(activeStream);
-        updateRecUI();
+        updateOLED();
       } catch (err) {
         isRecording = false;
-        updateRecUI();
-        el.recErrorMsg.textContent = '麦克风权限被拒绝或未检测到设备，请检查浏览器权限设置。';
-        el.recErrorMsg.style.display = 'block';
+        el.recNotice.textContent = '未获得麦克风权限，已自动跳过录音（可在浏览器设置中开启）。';
+        el.recNotice.classList.add('show');
+        updateOLED();
       }
     }
 
     function stopRecording() {
       if (mediaRecorder && isRecording) {
-        try { mediaRecorder.stop(); } catch (e) { /* ignore */ }
+        try { mediaRecorder.stop(); } catch (e) {}
       }
       isRecording = false;
-      resetVUMeter();
-      updateRecUI();
+      if (vuFrame) { cancelAnimationFrame(vuFrame); vuFrame = null; }
+      updateOLED();
     }
 
-    // =========================================================================
-    // 10. EVENT LISTENERS
-    // =========================================================================
-    el.muteBtn.addEventListener('click', () => {
-      state.muted = !state.muted;
-      saveState();
-      renderStats();
-      if (!state.muted) playSFX('click');
-      showToast(state.muted ? '已静音提示音' : '已开启硬件提示音');
+    // Custom Audio Player Sync
+    el.playPauseBtn.addEventListener('click', () => {
+      tactileFeedback('click');
+      if (!el.hiddenAudio.src) return;
+      if (el.hiddenAudio.paused) {
+        el.hiddenAudio.play().catch(() => {});
+        el.playPauseBtn.textContent = '❚❚';
+      } else {
+        el.hiddenAudio.pause();
+        el.playPauseBtn.textContent = '▶';
+      }
+    });
+    el.hiddenAudio.addEventListener('loadedmetadata', () => {
+      const d = isFinite(el.hiddenAudio.duration) ? el.hiddenAudio.duration : 0;
+      el.audioDur.textContent = fmtTime(d);
+    });
+    el.hiddenAudio.addEventListener('timeupdate', () => {
+      const d = isFinite(el.hiddenAudio.duration) && el.hiddenAudio.duration > 0 ? el.hiddenAudio.duration : 1;
+      el.audioScrub.value = (el.hiddenAudio.currentTime / d) * 100;
+      el.audioCur.textContent = fmtTime(el.hiddenAudio.currentTime);
+    });
+    el.hiddenAudio.addEventListener('ended', () => { el.playPauseBtn.textContent = '▶'; });
+    el.audioScrub.addEventListener('input', () => {
+      const d = isFinite(el.hiddenAudio.duration) ? el.hiddenAudio.duration : 0;
+      if (d > 0) el.hiddenAudio.currentTime = (Number(el.audioScrub.value) / 100) * d;
     });
 
-    el.prepBtns.forEach(btn => {
+    // =========================================================================
+    // 10. EVENT LISTENERS & KEYBOARD SHORTCUTS
+    // =========================================================================
+    el.sfxBtn.addEventListener('click', () => {
+      state.sfxOn = !state.sfxOn;
+      saveState();
+      renderTelemetry();
+      if (state.sfxOn) tactileFeedback('click');
+      showToast(state.sfxOn ? '已开启硬件提示音' : '已静音');
+    });
+
+    el.rubricBtn.addEventListener('click', () => { tactileFeedback('click'); el.rubricModal.classList.add('open'); });
+    el.closeRubricBtn.addEventListener('click', () => { tactileFeedback('click'); el.rubricModal.classList.remove('open'); });
+    el.rubricModal.addEventListener('click', e => { if (e.target === el.rubricModal) el.rubricModal.classList.remove('open'); });
+
+    el.transToggleBtn.addEventListener('click', () => {
+      tactileFeedback('click');
+      state.showTrans = !state.showTrans;
+      saveState();
+      renderQuestion();
+    });
+
+    function openCue() {
+      tactileFeedback('click');
+      if (window.innerWidth >= 920) {
+        desktopRightTab = 'viewCueDesktop';
+        syncTabs();
+      } else {
+        el.cueSheet.classList.add('open');
+      }
+    }
+    el.cueOpenBtn.addEventListener('click', openCue);
+    el.closeCueSheetBtn.addEventListener('click', () => { tactileFeedback('click'); el.cueSheet.classList.remove('open'); });
+    el.cueSheet.addEventListener('click', e => { if (e.target === el.cueSheet) el.cueSheet.classList.remove('open'); });
+
+    el.prepOpts.forEach(btn => {
       btn.addEventListener('click', () => {
-        playSFX('click');
+        tactileFeedback('click');
         state.prepTime = Number(btn.dataset.prep);
-        el.prepBtns.forEach(b => b.classList.toggle('active', b === btn));
+        el.prepOpts.forEach(b => b.classList.toggle('active', b === btn));
         saveState();
-        if (timerPhase === 'idle') updateChronoUI();
+        if (timerPhase === 'idle') updateOLED();
       });
     });
 
-    el.onlyUnmasteredToggle.addEventListener('change', e => {
-      playSFX('click');
-      state.onlyUnmastered = e.target.checked;
+    el.recTogglePill.addEventListener('click', () => {
+      tactileFeedback('click');
+      state.recEnabled = !state.recEnabled;
+      el.recTogglePill.classList.toggle('on', state.recEnabled);
+      el.recPillLed.className = state.recEnabled ? 'led crimson' : 'led';
+      saveState();
+      updateOLED();
+      showToast(state.recEnabled ? '已开启作答自动录音' : '已关闭自动录音');
+    });
+
+    el.unmasteredPill.addEventListener('click', () => {
+      tactileFeedback('click');
+      state.onlyUnmastered = !state.onlyUnmastered;
+      el.unmasteredPill.classList.toggle('on', state.onlyUnmastered);
       saveState();
     });
 
-    el.autoRecToggle.addEventListener('change', e => {
-      playSFX('click');
-      state.autoRecord = e.target.checked;
-      saveState();
+    el.drawBtn.addEventListener('click', drawRandom);
+    el.startStopBtn.addEventListener('click', toggleRun);
+    el.resetBtn.addEventListener('click', () => { tactileFeedback('click'); resetDeck(); });
+
+    el.quickEvalBtn.addEventListener('click', () => {
+      tactileFeedback('click');
+      if (window.innerWidth >= 920) desktopRightTab = 'viewLog';
+      else mobileTab = 'viewLog';
+      syncTabs();
+    });
+    el.quickNextBtn.addEventListener('click', drawRandom);
+    el.clearTakeBtn.addEventListener('click', () => {
+      tactileFeedback('click');
+      if (audioUrl) { URL.revokeObjectURL(audioUrl); audioUrl = null; }
+      el.hiddenAudio.removeAttribute('src');
+      el.audioRow.style.display = 'none';
+      el.postStrip.classList.remove('show');
     });
 
-    el.drawBtn.addEventListener('click', triggerRandomDraw);
-    el.startPauseBtn.addEventListener('click', toggleStartPause);
+    // Tabs
+    el.dockTabs.forEach(t => t.addEventListener('click', () => {
+      tactileFeedback('click');
+      mobileTab = t.dataset.tab;
+      syncTabs();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }));
+    el.dTabBtns.forEach(t => t.addEventListener('click', () => {
+      tactileFeedback('click');
+      desktopRightTab = t.dataset.dtab;
+      syncTabs();
+    }));
+    window.addEventListener('resize', syncTabs);
 
-    el.resetBtn.addEventListener('click', () => {
-      playSFX('click');
-      resetTimer();
-      if (isRecording) stopRecording();
-    });
-
-    el.recBtn.addEventListener('click', () => {
-      playSFX('click');
-      if (isRecording) stopRecording();
-      else startRecording();
-    });
-
-    el.clearAudioBtn.addEventListener('click', () => {
-      playSFX('click');
-      if (currentAudioUrl) {
-        URL.revokeObjectURL(currentAudioUrl);
-        currentAudioUrl = null;
-      }
-      el.audioPlayer.removeAttribute('src');
-      el.audioWrap.style.display = 'none';
-    });
-
-    el.hintToggleBtn.addEventListener('click', () => {
-      playSFX('click');
-      const isOpen = el.hintDrawer.classList.toggle('open');
-      el.hintBtnText.textContent = isOpen ? '收起思路' : '思路提示';
-    });
-
-    // Mobile Bottom Nav
-    el.navTabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        playSFX('click');
-        currentMobileTab = tab.dataset.tab;
-        applyTabVisibility();
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      });
-    });
-
-    // Desktop Right Column Switcher
-    el.desktopTabBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        playSFX('click');
-        currentDesktopRightTab = btn.dataset.dtab;
-        applyTabVisibility();
-      });
-    });
-
-    window.addEventListener('resize', applyTabVisibility);
-
-    // Bank Filter Pills
-    el.filterPills.forEach(pill => {
-      pill.addEventListener('click', () => {
-        playSFX('click');
-        state.filter = pill.dataset.filter;
-        el.filterPills.forEach(p => p.classList.toggle('active', p === pill));
-        renderBankList();
-      });
-    });
-
-    // Bank Item Tap -> Load into Deck
+    // Bank
+    el.filterBtns.forEach(b => b.addEventListener('click', () => {
+      tactileFeedback('click');
+      state.filter = b.dataset.filter;
+      el.filterBtns.forEach(x => x.classList.toggle('active', x === b));
+      renderBank();
+    }));
     el.bankList.addEventListener('click', e => {
-      const item = e.target.closest('.bank-item');
-      if (!item) return;
-      playSFX('click');
-      const qid = Number(item.dataset.qid);
-      resetTimer();
-      if (isRecording) stopRecording();
-      state.currentId = qid;
+      const row = e.target.closest('.bank-row');
+      if (!row) return;
+      tactileFeedback('click');
+      resetDeck();
+      state.currentId = Number(row.dataset.qid);
       saveState();
-      renderCurrentQuestion();
-      if (window.innerWidth < 900) {
-        currentMobileTab = 'viewDeck';
-        applyTabVisibility();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      showToast(`已加载 CH-${String(qid).padStart(2, '0')}`);
+      renderQuestion();
+      if (window.innerWidth < 920) { mobileTab = 'viewDeck'; syncTabs(); }
+      showToast(`已载入 Q${String(state.currentId).padStart(2, '0')}`);
     });
 
-    // Self-Rating Slider
+    // Log / Self-Eval
+    function stepQ(delta) {
+      tactileFeedback('click');
+      resetDeck();
+      state.currentId = ((state.currentId - 1 + delta + 16) % 16) + 1;
+      saveState();
+      renderQuestion();
+    }
+    el.prevQBtn.addEventListener('click', () => stepQ(-1));
+    el.nextQBtn.addEventListener('click', () => stepQ(1));
+
     el.scoreSlider.addEventListener('input', e => {
-      const val = Number(e.target.value);
-      state.progress[state.currentId].score = val;
-      if (state.progress[state.currentId].status === 'unpracticed') {
-        state.progress[state.currentId].status = val >= 8 ? 'mastered' : 'review';
-      }
+      const v = Number(e.target.value);
+      const p = state.progress[state.currentId];
+      p.score = v;
+      if (p.status === 'unpracticed') p.status = v >= 8 ? 'mastered' : 'review';
       saveState();
-      renderStats();
-      renderCurrentQuestion();
+      renderTelemetry();
+      renderQuestion();
     });
 
-    // Mastery Buttons
-    el.masteryBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        playSFX('click');
-        state.progress[state.currentId].status = btn.dataset.status;
+    [el.dimAcc, el.dimFlu].forEach(box => {
+      box.addEventListener('click', e => {
+        const btn = e.target.closest('.dot-btn');
+        if (!btn) return;
+        tactileFeedback('click');
+        state.progress[state.currentId][box.dataset.dim] = Number(btn.dataset.val);
         saveState();
-        renderStats();
-        renderCurrentQuestion();
+        renderQuestion();
       });
     });
 
-    // Personal Notes
-    el.cueNotes.addEventListener('input', e => {
+    el.masteryOpts.forEach(btn => btn.addEventListener('click', () => {
+      tactileFeedback('click');
+      state.progress[state.currentId].status = btn.dataset.status;
+      saveState();
+      renderTelemetry();
+      renderQuestion();
+    }));
+
+    el.tagCloud.addEventListener('click', e => {
+      const btn = e.target.closest('.ref-tag');
+      if (!btn) return;
+      tactileFeedback('click');
+      const tag = btn.dataset.tag;
+      const p = state.progress[state.currentId];
+      let note = p.note || '';
+      if (note.includes(tag)) {
+        note = note.replace(new RegExp(`[#]?${tag}\\s*`, 'g'), '').trim();
+      } else {
+        note = note ? `${note} #${tag}` : `#${tag}`;
+      }
+      p.note = note;
+      saveState();
+      renderQuestion();
+    });
+
+    el.noteInput.addEventListener('input', e => {
       state.progress[state.currentId].note = e.target.value;
       saveState();
     });
 
     // Reset Modal
-    el.openResetModalBtn.addEventListener('click', () => {
-      playSFX('click');
-      el.resetModal.classList.add('open');
-    });
-    el.cancelResetBtn.addEventListener('click', () => {
-      playSFX('click');
-      el.resetModal.classList.remove('open');
-    });
+    el.resetAllBtn.addEventListener('click', () => { tactileFeedback('click'); el.resetModal.classList.add('open'); });
+    el.cancelResetBtn.addEventListener('click', () => { tactileFeedback('click'); el.resetModal.classList.remove('open'); });
     el.confirmResetBtn.addEventListener('click', () => {
-      playSFX('click');
+      tactileFeedback('click');
       localStorage.removeItem(STORAGE_KEY);
-      state.totalSessions = 0;
-      QUESTIONS.forEach(q => {
-        state.progress[q.id] = { status: 'unpracticed', score: null, note: '', count: 0 };
-      });
+      state.totalRuns = 0;
+      QUESTIONS.forEach(q => state.progress[q.id] = { status: 'unpracticed', score: null, acc: 0, flu: 0, note: '', count: 0 });
       saveState();
-      renderStats();
-      renderCurrentQuestion();
+      renderTelemetry();
+      renderQuestion();
       el.resetModal.classList.remove('open');
-      showToast('已重置全部练习进度');
+      showToast('已重置全部练习记录');
+    });
+
+    // Keyboard Shortcuts
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      if (e.code === 'Space') { e.preventDefault(); toggleRun(); }
+      else if (e.key === 'r' || e.key === 'R') { drawRandom(); }
+      else if (e.key === 'h' || e.key === 'H') { openCue(); }
+      else if (e.key === 'Escape') {
+        el.cueSheet.classList.remove('open');
+        el.rubricModal.classList.remove('open');
+        el.resetModal.classList.remove('open');
+      }
     });
 
     // =========================================================================
     // 11. INIT
     // =========================================================================
     function init() {
-      buildLedGrids();
+      buildStaticParts();
       loadState();
-      el.onlyUnmasteredToggle.checked = state.onlyUnmastered;
-      el.autoRecToggle.checked = state.autoRecord;
-      el.prepBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.prep) === state.prepTime));
-      renderStats();
-      renderCurrentQuestion();
-      updateChronoUI();
-      applyTabVisibility();
+      el.prepOpts.forEach(b => b.classList.toggle('active', Number(b.dataset.prep) === state.prepTime));
+      el.recTogglePill.classList.toggle('on', state.recEnabled);
+      el.recPillLed.className = state.recEnabled ? 'led crimson' : 'led';
+      el.unmasteredPill.classList.toggle('on', state.onlyUnmastered);
+      renderTelemetry();
+      renderQuestion();
+      updateOLED();
+      syncTabs();
+      startIdlePulse();
     }
 
     init();
