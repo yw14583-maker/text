@@ -1,0 +1,6 @@
+# 工具/IDE 缓存
+.trae/
+.trae-html-share-packages/
+
+# 部署产物（本地打包，不入库）
+网站部署包.zip
