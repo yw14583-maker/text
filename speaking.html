@@ -704,6 +704,15 @@
     .aa-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .aa-tone { font-size: 11px; color: var(--ink-muted); }
     .aa-note { font-size: 10px; line-height: 1.5; color: var(--ink-micro); }
+    .aa-warn {
+      font-size: 10.5px;
+      line-height: 1.5;
+      color: #8A4A00;
+      background: #FFF3E0;
+      border: 1px solid #F5C37A;
+      border-radius: 6px;
+      padding: 5px 7px;
+    }
     @media (max-width: 420px) { .aa-grid { grid-template-columns: repeat(2, 1fr); } }
 
     /* =====================================================================
@@ -2660,13 +2669,17 @@
         rms[f] = Math.sqrt(sum / hop);
       }
 
-      // 自适应阈值：噪声底 + 峰值比例的较大者
+      // 自适应阈值：用「有效帧振幅中位数」替代高分位峰值——
+      // 碰麦/喷麦的瞬时爆音只会污染少数帧，动不了中位数；再以噪声底兜底，避免静音段被误判为语音
       const sorted = Array.from(rms).sort((x, y) => x - y);
       const pick = p => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * p)))] || 0;
-      const noiseFloor = pick(0.10), peak = pick(0.95);
-      const thr = Math.max(noiseFloor * 2.2, peak * 0.10, 0.006);
+      const noiseFloor = pick(0.10);
+      const activeFrames = sorted.filter(v => v > noiseFloor * 1.5);
+      const speechLevel = activeFrames.length ? activeFrames[Math.floor(activeFrames.length * 0.5)] : pick(0.90);
+      // 门限：取噪声底的 2.2 倍与语音中位水平的 22% 的较大者（中位数不受单点爆音影响）
+      const thr = Math.max(noiseFloor * 2.2, speechLevel * 0.22, 0.006);
 
-      // 语音段
+      // 语音段（门限已由中位数得出，天然抗瞬时尖峰）
       const raw = [];
       let inSeg = false, segStart = 0;
       for (let f = 0; f < frames; f++) {
@@ -2723,10 +2736,15 @@
       if (ratio < 0.35) score -= Math.min(4, (0.35 - ratio) * 14);
       else if (ratio > 0.92) score -= Math.min(1.5, (ratio - 0.92) * 10);
       score -= Math.min(3, longPauses.length * 0.7);
+      // 超出「每 20 秒允许 1 次停顿」的部分额外扣分：确保停顿变多时分数不会反而升高
+      score -= Math.min(2, Math.max(0, pauses.length - Math.ceil(dur / 20)) * 0.4);
       if (meanPause > 0.6) score -= Math.min(1.5, (meanPause - 0.6) * 2.5);
       if (cv > 0.55) score -= Math.min(1.5, (cv - 0.55) * 3);
       if (onset > 2.0) score -= 0.5;
       score = Math.max(1, Math.min(10, Math.round(score * 2) / 2));
+      // 短录音封顶：不足 45s 说明内容量不够，占比类指标会虚高
+      const tooShort = dur < 45;
+      if (tooShort) score = Math.min(score, 6);
       const dimVal = Math.max(1, Math.min(5, Math.round(score / 2)));
       const tone = score >= 8 ? '节奏平稳' : score >= 6 ? '基本连贯' : '停顿偏多';
 
@@ -2748,6 +2766,7 @@
           '<span class="aa-tone">节奏：' + tone + ' · 音量稳定度 ' + Math.round((1 - Math.min(1, cv)) * 100) + '%</span>' +
           '<button type="button" class="util-pill" id="aaApplyBtn">填入连贯性 ' + dimVal + '/5</button>' +
         '</div>' +
+        (tooShort ? '<div class="aa-warn">时长不足：本次仅 ' + Math.round(dur) + 's（<45s），参考分已封顶 6.0。口语考试约需连续说满 1 分钟。</div>' : '') +
         '<div class="aa-note">仅依据停顿、发声占比与音量稳定性推算，不含发音准确度、语法与词汇；音频不离开本机。</div>';
       el.autoAnalyze.classList.add('show');
 
