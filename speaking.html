@@ -713,6 +713,17 @@
       border-radius: 6px;
       padding: 5px 7px;
     }
+    .aa-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .aa-chip {
+      font-size: 9.5px;
+      line-height: 1.4;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--hairline-strong);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
     @media (max-width: 420px) { .aa-grid { grid-template-columns: repeat(2, 1fr); } }
 
     /* =====================================================================
@@ -2559,6 +2570,7 @@
     async function startRecording() {
       el.recNotice.classList.remove('show');
       resetAutoAnalyze();
+      unlockAudioContext(); // 在用户手势内解锁，iOS/微信更稳
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         el.recNotice.textContent = '当前浏览器不支持录音，你仍可正常使用 60 秒倒计时与提示卡。';
         el.recNotice.classList.add('show');
@@ -2606,11 +2618,186 @@
 
     // =========================================================================
     // 10. OFFLINE ACOUSTIC ANALYSIS — 停顿 / 发声占比 / 节奏（纯本地，不上传）
+    //     核心算法：VOICE DECK 声学流利度引擎 v2.0（Hangover VAD + 分位阈值）
     // =========================================================================
-    const AA_FRAME = 0.02;      // 20ms 分析帧
-    const AA_MIN_GAP = 0.15;    // 小于 150ms 的间隙并入同一语音段
-    const AA_MIN_SPEECH = 0.10; // 有效语音段最短 100ms
-    const AA_PAUSE = 0.30;      // 停顿判定阈值 300ms
+    let sharedAudioCtx = null;
+
+    // 需在用户手势（点击开始作答）内调用，提前解锁 iOS/微信的 AudioContext
+    function unlockAudioContext() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
+      return sharedAudioCtx;
+    }
+
+    // 兼容旧版 Safari 的回调式 decodeAudioData
+    function decodeAudioSafe(ctx, arrayBuffer) {
+      return new Promise((resolve, reject) => {
+        let done = false;
+        const ok = b => { if (!done) { done = true; resolve(b); } };
+        const bad = e => { if (!done) { done = true; reject(e); } };
+        try {
+          const p = ctx.decodeAudioData(arrayBuffer, ok, bad);
+          if (p && typeof p.then === 'function') p.then(ok, bad);
+        } catch (e) { bad(e); }
+      });
+    }
+
+    function percentile(sortedArr, p) {
+      if (!sortedArr.length) return 0;
+      const idx = Math.min(sortedArr.length - 1, Math.max(0, Math.floor((sortedArr.length - 1) * p)));
+      return sortedArr[idx];
+    }
+
+    async function analyzeFluency(audioInput, options = {}) {
+      const {
+        targetDurationSec = 60,
+        minValidDurationSec = 45,
+        frameMs = 20,
+        hangoverFrames = 7,     // 140ms 尾音平滑，过滤清辅音闭塞
+        minPauseMs = 300,
+        longPauseMs = 1000
+      } = options;
+
+      try {
+        const ctx = unlockAudioContext();
+        if (!ctx) return { ok: false, error: '当前浏览器不支持 Web Audio 解码' };
+
+        const arrayBuffer = audioInput instanceof ArrayBuffer ? audioInput.slice(0) : await audioInput.arrayBuffer();
+        if (!arrayBuffer || arrayBuffer.byteLength < 256) return { ok: false, error: '录音数据为空或过短' };
+
+        const audioBuffer = await decodeAudioSafe(ctx, arrayBuffer);
+        const sampleRate = audioBuffer.sampleRate;
+        const totalSec = audioBuffer.duration;
+
+        // 1. 混音至单声道
+        const numChannels = audioBuffer.numberOfChannels;
+        const length = audioBuffer.length;
+        const mono = new Float32Array(length);
+        for (let ch = 0; ch < numChannels; ch++) {
+          const data = audioBuffer.getChannelData(ch);
+          for (let i = 0; i < length; i++) mono[i] += data[i] / numChannels;
+        }
+
+        // 2. 20ms 分帧 RMS
+        const frameSize = Math.max(1, Math.floor((sampleRate * frameMs) / 1000));
+        const frameCount = Math.floor(length / frameSize);
+        if (frameCount < 5) return { ok: false, error: '录音时长过短，无法分析' };
+
+        const rms = new Float32Array(frameCount);
+        for (let f = 0; f < frameCount; f++) {
+          const start = f * frameSize;
+          let sumSq = 0;
+          for (let i = 0; i < frameSize; i++) { const s = mono[start + i]; sumSq += s * s; }
+          rms[f] = Math.sqrt(sumSq / frameSize);
+        }
+
+        // 3. 自适应双分位阈值（P98 取稳健峰值，避免单点爆音）
+        const sortedRms = Array.from(rms).sort((a, b) => a - b);
+        const noiseFloor = percentile(sortedRms, 0.12);
+        const robustPeak = percentile(sortedRms, 0.98);
+        if (robustPeak < 0.008) return { ok: false, error: '未检测到有效人声，请检查麦克风权限或距离' };
+
+        const threshold = Math.max(noiseFloor * 2.4, robustPeak * 0.12, 0.006);
+
+        // 4. 带 Hangover 的 VAD
+        const isSpeech = new Uint8Array(frameCount);
+        let hangover = 0;
+        for (let f = 0; f < frameCount; f++) {
+          if (rms[f] >= threshold) { isSpeech[f] = 1; hangover = hangoverFrames; }
+          else if (hangover > 0) { isSpeech[f] = 1; hangover--; }
+          else { isSpeech[f] = 0; }
+        }
+
+        // 5. 有效发声 / 开口延迟 / 句内停顿
+        let speechFrames = 0, firstSpeechFrame = -1, lastSpeechFrame = -1;
+        const speechRmsValues = [];
+        for (let f = 0; f < frameCount; f++) {
+          if (isSpeech[f]) {
+            speechFrames++;
+            if (firstSpeechFrame === -1) firstSpeechFrame = f;
+            lastSpeechFrame = f;
+            speechRmsValues.push(rms[f]);
+          }
+        }
+        if (firstSpeechFrame === -1 || speechFrames < 10) return { ok: false, error: '未检测到连续有效人声' };
+
+        const effectiveSec = (speechFrames * frameMs) / 1000;
+        const speechRatio = effectiveSec / totalSec;
+        const onsetDelaySec = (firstSpeechFrame * frameMs) / 1000;
+
+        const pausesMs = [];
+        let currentSilentFrames = 0;
+        for (let f = firstSpeechFrame; f <= lastSpeechFrame; f++) {
+          if (!isSpeech[f]) currentSilentFrames++;
+          else if (currentSilentFrames > 0) {
+            const ms = currentSilentFrames * frameMs;
+            if (ms >= minPauseMs) pausesMs.push(ms);
+            currentSilentFrames = 0;
+          }
+        }
+
+        const pauseCount = pausesMs.length;
+        const longPauseCount = pausesMs.filter(ms => ms >= longPauseMs).length;
+        const maxPauseSec = pausesMs.length ? Math.max.apply(null, pausesMs) / 1000 : 0;
+        const avgPauseSec = pausesMs.length ? pausesMs.reduce((a, b) => a + b, 0) / pausesMs.length / 1000 : 0;
+
+        // 6. 音量稳定性（变异系数）
+        const meanSpeechRms = speechRmsValues.reduce((a, b) => a + b, 0) / speechRmsValues.length;
+        const variance = speechRmsValues.reduce((a, b) => a + Math.pow(b - meanSpeechRms, 2), 0) / speechRmsValues.length;
+        const volumeCV = meanSpeechRms > 0 ? Math.sqrt(variance) / meanSpeechRms : 0;
+
+        // 7. 粗估语速（RMS 能量波峰 ≈ 音节核）
+        let syllablePeaks = 0;
+        const minPeakGapFrames = 6;
+        let lastPeakFrame = -minPeakGapFrames;
+        for (let f = 1; f < frameCount - 1; f++) {
+          if (isSpeech[f] && rms[f] > rms[f - 1] && rms[f] >= rms[f + 1] && rms[f] > threshold * 1.35 && f - lastPeakFrame >= minPeakGapFrames) {
+            syllablePeaks++;
+            lastPeakFrame = f;
+          }
+        }
+        const estSyllablesPerSec = effectiveSec > 0 ? syllablePeaks / effectiveSec : 0;
+
+        // 8. 综合评分（1.0–10.0，0.5 步进）
+        let score = 10.0;
+        const notes = [];
+        if (onsetDelaySec > 3.0) { score -= Math.min(1.5, (onsetDelaySec - 2.0) * 0.4); notes.push('开口偏慢 ' + onsetDelaySec.toFixed(1) + 's'); }
+        if (speechRatio < 0.62) { score -= Math.min(2.5, (0.62 - speechRatio) * 6.5); notes.push('停顿偏多'); }
+        else if (speechRatio > 0.92) { score -= 0.5; notes.push('几乎无气口，建议断句'); }
+        if (longPauseCount > 0) { score -= Math.min(2.5, longPauseCount * 0.65); notes.push('长卡顿 ' + longPauseCount + ' 次'); }
+        if (avgPauseSec > 0.75) score -= Math.min(1.0, (avgPauseSec - 0.75) * 1.2);
+        if (volumeCV > 0.85) { score -= 0.5; notes.push('音量起伏过大'); }
+        const isShort = totalSec < minValidDurationSec;
+        if (isShort) {
+          const shortageRatio = (minValidDurationSec - totalSec) / targetDurationSec;
+          score -= Math.min(2.5, 0.8 + shortageRatio * 3.0);
+          notes.push('时长不足 ' + totalSec.toFixed(0) + 's');
+        }
+        score = Math.max(1.0, Math.min(10.0, Math.round(score * 2) / 2));
+        const coherenceTier = Math.max(1, Math.min(5, Math.ceil(score / 2)));
+        if (!notes.length) notes.push('节奏平稳，连贯性良好');
+
+        return {
+          ok: true, score, coherenceTier, isShort, notes,
+          metrics: {
+            totalSec: Number(totalSec.toFixed(1)),
+            effectiveSec: Number(effectiveSec.toFixed(1)),
+            speechRatioPct: Math.round(speechRatio * 100),
+            pauseCount, longPauseCount,
+            maxPauseSec: Number(maxPauseSec.toFixed(2)),
+            avgPauseSec: Number(avgPauseSec.toFixed(2)),
+            onsetDelaySec: Number(onsetDelaySec.toFixed(2)),
+            estSyllablesPerSec: Number(estSyllablesPerSec.toFixed(1)),
+            volumeCV: Number(volumeCV.toFixed(2)),
+            robustPeak: Number(robustPeak.toFixed(4))
+          }
+        };
+      } catch (err) {
+        return { ok: false, error: '音频解码失败（' + ((err && err.message) || '格式不兼容') + '），不影响手动自评' };
+      }
+    }
 
     function resetAutoAnalyze() {
       if (!el.autoAnalyze) return;
@@ -2623,186 +2810,66 @@
       return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     }
 
-    // 用独立 AudioContext 解码一次；失败时关闭上下文并抛出，便于上层重试
-    function decodeBlob(AC, arr) {
-      return new Promise((resolve, reject) => {
-        const ctx = new AC();
-        let done = false;
-        const ok = b => { if (!done) { done = true; resolve({ ctx: ctx, buf: b }); } };
-        const bad = e => { if (!done) { done = true; try { ctx.close(); } catch (_) {} reject(e); } };
-        try {
-          const p = ctx.decodeAudioData(arr, ok, bad);
-          if (p && typeof p.then === 'function') p.then(ok, bad);
-        } catch (e) { bad(e); }
-      });
-    }
-
     async function analyzeTake(blob) {
       if (!el.autoAnalyze) return;
       resetAutoAnalyze();
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC || !blob) return;
+      if (!blob) return;
       const qid = state.currentId;
 
-      // 解码耗时可达数百毫秒，先给出反馈，避免用户以为没反应
+      // 解码需数百毫秒，先给反馈，避免用户以为没反应
       el.autoAnalyze.innerHTML = '<div class="aa-note">正在分析本次录音…</div>';
       el.autoAnalyze.classList.add('show');
 
-      let ctx = null, buf = null, arr = null;
-      try { arr = await blob.arrayBuffer(); } catch (_) {}
-      // 部分移动端在首次解码 mp4/webm 时会失败，换一个全新 AudioContext 重试一次
-      for (let attempt = 0; arr && !buf && attempt < 2; attempt++) {
-        try {
-          const r = await decodeBlob(AC, arr);
-          ctx = r.ctx; buf = r.buf;
-        } catch (e) { /* 两次都失败则走降级分支 */ }
-      }
-      if (!buf) {
+      const r = await analyzeFluency(blob, { targetDurationSec: 60, minValidDurationSec: 45 });
+
+      if (!r.ok) {
         const d = (el.hiddenAudio && isFinite(el.hiddenAudio.duration)) ? el.hiddenAudio.duration : 0;
         el.autoAnalyze.innerHTML =
           '<div class="aa-head"><span class="mono-micro">AUTO ANALYSIS // 本地声学分析</span></div>' +
-          '<div class="aa-note">本次录音无法解析（该浏览器的音频编码不被解码器支持），已跳过自动分析。' +
-          (d > 0 ? '录音约 ' + Math.round(d) + ' 秒，' : '') +
-          '仍可正常回放并手动自评。</div>';
+          '<div class="aa-note">' + escapeHtml(r.error) + (d > 0 ? '（录音约 ' + Math.round(d) + ' 秒）' : '') + '</div>';
         return;
       }
 
-      const sr = buf.sampleRate, chs = buf.numberOfChannels, total = buf.length;
-      let mono;
-      if (chs === 1) {
-        mono = buf.getChannelData(0);
-      } else {
-        const a = buf.getChannelData(0), b = buf.getChannelData(1);
-        mono = new Float32Array(total);
-        for (let i = 0; i < total; i++) mono[i] = (a[i] + b[i]) * 0.5;
-      }
-
-      // 逐帧 RMS
-      const hop = Math.max(1, Math.round(sr * AA_FRAME));
-      const frames = Math.floor(total / hop);
-      const rms = new Float32Array(frames);
-      for (let f = 0; f < frames; f++) {
-        const st = f * hop;
-        let sum = 0;
-        for (let i = 0; i < hop; i++) { const v = mono[st + i]; sum += v * v; }
-        rms[f] = Math.sqrt(sum / hop);
-      }
-
-      // 自适应阈值：用「有效帧振幅中位数」替代高分位峰值——
-      // 碰麦/喷麦的瞬时爆音只会污染少数帧，动不了中位数；再以噪声底兜底，避免静音段被误判为语音
-      const sorted = Array.from(rms).sort((x, y) => x - y);
-      const pick = p => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * p)))] || 0;
-      const noiseFloor = pick(0.10);
-      const activeFrames = sorted.filter(v => v > noiseFloor * 1.5);
-      const speechLevel = activeFrames.length ? activeFrames[Math.floor(activeFrames.length * 0.5)] : pick(0.90);
-      // 门限：取噪声底的 2.2 倍与语音中位水平的 22% 的较大者（中位数不受单点爆音影响）
-      const thr = Math.max(noiseFloor * 2.2, speechLevel * 0.22, 0.006);
-      const quietMic = speechLevel < 0.008; // 语音中位振幅过低 → 输入音量偏小，停顿判定可能失真
-
-      // 语音段（门限已由中位数得出，天然抗瞬时尖峰）
-      const raw = [];
-      let inSeg = false, segStart = 0;
-      for (let f = 0; f < frames; f++) {
-        const on = rms[f] >= thr;
-        if (on && !inSeg) { inSeg = true; segStart = f; }
-        else if (!on && inSeg) { inSeg = false; raw.push([segStart * AA_FRAME, f * AA_FRAME]); }
-      }
-      if (inSeg) raw.push([segStart * AA_FRAME, frames * AA_FRAME]);
-
-      // 合并短间隙 → 去掉过短段
-      const merged = [];
-      raw.forEach(s => {
-        const last = merged[merged.length - 1];
-        if (last && s[0] - last[1] < AA_MIN_GAP) last[1] = s[1];
-        else merged.push([s[0], s[1]]);
-      });
-      const voiced = merged.filter(s => s[1] - s[0] >= AA_MIN_SPEECH);
-
-      const dur = total / sr;
-      const speakTime = voiced.reduce((acc, s) => acc + (s[1] - s[0]), 0);
-      const ratio = dur > 0 ? speakTime / dur : 0;
-
-      if (speakTime < 0.3) {
-        try { ctx.close(); } catch (_) {}
-        el.autoAnalyze.innerHTML =
-          '<div class="aa-head"><span class="mono-micro">AUTO ANALYSIS // 本地声学分析</span></div>' +
-          '<div class="aa-note">未检测到有效人声（有效发声 ' + speakTime.toFixed(1) + 's）。可能是麦克风音量过低或静音，请检查后重录。</div>';
-        el.autoAnalyze.classList.add('show');
-        return;
-      }
-
-      const gaps = [];
-      for (let i = 1; i < voiced.length; i++) gaps.push(voiced[i][0] - voiced[i - 1][1]);
-      const tailSilence = Math.max(0, dur - voiced[voiced.length - 1][1]);
-      if (tailSilence >= AA_PAUSE) gaps.push(tailSilence);
-      const pauses = gaps.filter(g => g >= AA_PAUSE);
-      const longPauses = pauses.filter(g => g >= 1.0);
-      const meanPause = pauses.length ? pauses.reduce((a, b) => a + b, 0) / pauses.length : 0;
-      const maxPause = pauses.length ? Math.max.apply(null, pauses) : 0;
-      const onset = voiced[0][0];
-
-      // 音量稳定性：语音帧 RMS 的变异系数
-      let cnt = 0, sum = 0, sum2 = 0;
-      voiced.forEach(s => {
-        const a = Math.floor(s[0] / AA_FRAME), b = Math.min(frames - 1, Math.floor(s[1] / AA_FRAME));
-        for (let f = a; f <= b; f++) { const v = rms[f]; cnt++; sum += v; sum2 += v * v; }
-      });
-      const meanV = cnt ? sum / cnt : 0;
-      const sdV = cnt ? Math.sqrt(Math.max(0, sum2 / cnt - meanV * meanV)) : 0;
-      const cv = meanV > 0 ? sdV / meanV : 0;
-
-      // 流利度参考分（1–10）：只反映节奏与停顿，不含发音/语法/词汇
-      let score = 10;
-      if (ratio < 0.35) score -= Math.min(4, (0.35 - ratio) * 14);
-      else if (ratio > 0.92) score -= Math.min(1.5, (ratio - 0.92) * 10);
-      score -= Math.min(3, longPauses.length * 0.7);
-      // 超出「每 20 秒允许 1 次停顿」的部分额外扣分：确保停顿变多时分数不会反而升高
-      score -= Math.min(2, Math.max(0, pauses.length - Math.ceil(dur / 20)) * 0.4);
-      if (meanPause > 0.6) score -= Math.min(1.5, (meanPause - 0.6) * 2.5);
-      if (cv > 0.55) score -= Math.min(1.5, (cv - 0.55) * 3);
-      if (onset > 2.0) score -= 0.5;
-      score = Math.max(1, Math.min(10, Math.round(score * 2) / 2));
-      // 短录音封顶：不足 45s 说明内容量不够，占比类指标会虚高
-      const tooShort = dur < 45;
-      if (tooShort) score = Math.min(score, 6);
-      const dimVal = Math.max(1, Math.min(5, Math.round(score / 2)));
-      const tone = score >= 8 ? '节奏平稳' : score >= 6 ? '基本连贯' : '停顿偏多';
-
+      const m = r.metrics;
       const cell = (k, v) => '<div class="aa-metric"><span class="aa-k">' + k + '</span><span class="aa-v">' + v + '</span></div>';
+      const chips = r.notes.map(n => '<span class="aa-chip">' + escapeHtml(n) + '</span>').join('');
+
       el.autoAnalyze.innerHTML =
         '<div class="aa-head">' +
           '<span class="mono-micro">AUTO ANALYSIS // 本地声学分析</span>' +
-          '<span class="aa-score">' + score.toFixed(1) + '<span class="aa-score-unit">/10 流利度参考</span></span>' +
+          '<span class="aa-score">' + r.score.toFixed(1) + '<span class="aa-score-unit">/10 流利度参考</span></span>' +
         '</div>' +
         '<div class="aa-grid">' +
-          cell('有效发声', fmtClock(speakTime) + ' / ' + fmtClock(dur)) +
-          cell('发声占比', Math.round(ratio * 100) + '%') +
-          cell('停顿次数', pauses.length + ' 次') +
-          cell('最长停顿', maxPause ? maxPause.toFixed(1) + 's' : '—') +
-          cell('平均停顿', meanPause ? meanPause.toFixed(1) + 's' : '—') +
-          cell('开口延迟', onset.toFixed(1) + 's') +
+          cell('有效发声', fmtClock(m.effectiveSec) + ' / ' + fmtClock(m.totalSec)) +
+          cell('发声占比', m.speechRatioPct + '%') +
+          cell('停顿次数', m.pauseCount + ' 次') +
+          cell('长卡顿 ≥1s', m.longPauseCount + ' 次') +
+          cell('最长停顿', m.maxPauseSec ? m.maxPauseSec.toFixed(1) + 's' : '—') +
+          cell('平均停顿', m.avgPauseSec ? m.avgPauseSec.toFixed(1) + 's' : '—') +
+          cell('开口延迟', m.onsetDelaySec.toFixed(1) + 's') +
+          cell('语速估算', m.estSyllablesPerSec.toFixed(1) + ' 音节/秒') +
+          cell('音量波动', m.volumeCV.toFixed(2)) +
         '</div>' +
+        '<div class="aa-chips">' + chips + '</div>' +
         '<div class="aa-foot">' +
-          '<span class="aa-tone">节奏：' + tone + ' · 音量稳定度 ' + Math.round((1 - Math.min(1, cv)) * 100) + '%</span>' +
-          '<button type="button" class="util-pill" id="aaApplyBtn">填入连贯性 ' + dimVal + '/5</button>' +
+          '<span class="aa-tone">建议填入「话语长短和连贯性」' + r.coherenceTier + '/5</span>' +
+          '<button type="button" class="util-pill" id="aaApplyBtn">填入 ' + r.coherenceTier + '/5</button>' +
         '</div>' +
-        (quietMic ? '<div class="aa-warn">麦克风音量偏低（有效语音中位振幅仅 ' + (speechLevel * 100).toFixed(1) + '%），建议靠近麦克风或调高输入音量后重录，否则停顿判定可能偏松。</div>' : '') +
-        (tooShort ? '<div class="aa-warn">时长不足：本次仅 ' + Math.round(dur) + 's（<45s），参考分已封顶 6.0。口语考试约需连续说满 1 分钟。</div>' : '') +
+        (m.robustPeak < 0.02 ? '<div class="aa-warn">麦克风音量偏低（语音峰值约 ' + (m.robustPeak * 100).toFixed(1) + '%），建议靠近麦克风或调高输入音量后重录。</div>' : '') +
+        (r.isShort ? '<div class="aa-warn">时长不足：本次 ' + Math.round(m.totalSec) + 's（<45s），评分已按不足扣分。口语考试约需连续说满 1 分钟。</div>' : '') +
         '<div class="aa-note">仅依据停顿、发声占比与音量稳定性推算，不含发音准确度、语法与词汇；音频不离开本机。</div>';
-      el.autoAnalyze.classList.add('show');
 
       const applyBtn = el.autoAnalyze.querySelector('#aaApplyBtn');
       if (applyBtn) {
         applyBtn.addEventListener('click', () => {
           tactileFeedback('click');
-          state.progress[qid].flu = dimVal;
+          state.progress[qid].flu = r.coherenceTier;
           saveState();
           renderQuestion();
           resetAutoAnalyze();
-          showToast('已填入「话语长短和连贯性」' + dimVal + '/5');
+          showToast('已填入「话语长短和连贯性」' + r.coherenceTier + '/5');
         });
       }
-      try { ctx.close(); } catch (_) {}
     }
 
     // Custom Audio Player Sync
