@@ -2506,7 +2506,8 @@
     // =========================================================================
     function pickMime() {
       if (typeof MediaRecorder === 'undefined') return '';
-      for (const m of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']) {
+      // 优先选解码器最稳的容器：Chrome/Android 用 webm/ogg，仅 Safari 才回落到 mp4
+      for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']) {
         if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
       }
       return '';
@@ -2622,29 +2623,47 @@
       return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     }
 
+    // 用独立 AudioContext 解码一次；失败时关闭上下文并抛出，便于上层重试
+    function decodeBlob(AC, arr) {
+      return new Promise((resolve, reject) => {
+        const ctx = new AC();
+        let done = false;
+        const ok = b => { if (!done) { done = true; resolve({ ctx: ctx, buf: b }); } };
+        const bad = e => { if (!done) { done = true; try { ctx.close(); } catch (_) {} reject(e); } };
+        try {
+          const p = ctx.decodeAudioData(arr, ok, bad);
+          if (p && typeof p.then === 'function') p.then(ok, bad);
+        } catch (e) { bad(e); }
+      });
+    }
+
     async function analyzeTake(blob) {
       if (!el.autoAnalyze) return;
       resetAutoAnalyze();
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !blob) return;
       const qid = state.currentId;
-      const ctx = new AC();
-      let buf = null;
-      try {
-        const arr = await blob.arrayBuffer();
-        buf = await new Promise((res, rej) => {
-          let done = false;
-          const ok = b => { if (!done) { done = true; res(b); } };
-          const bad = e => { if (!done) { done = true; rej(e); } };
-          try {
-            const p = ctx.decodeAudioData(arr, ok, bad);
-            if (p && typeof p.then === 'function') p.then(ok, bad);
-          } catch (e) { bad(e); }
-        });
-      } catch (e) {
-        try { ctx.close(); } catch (_) {}
-        el.autoAnalyze.innerHTML = '<div class="aa-note">本次录音无法解析（浏览器音频编码不支持），已跳过自动分析，可正常回放与自评。</div>';
-        el.autoAnalyze.classList.add('show');
+
+      // 解码耗时可达数百毫秒，先给出反馈，避免用户以为没反应
+      el.autoAnalyze.innerHTML = '<div class="aa-note">正在分析本次录音…</div>';
+      el.autoAnalyze.classList.add('show');
+
+      let ctx = null, buf = null, arr = null;
+      try { arr = await blob.arrayBuffer(); } catch (_) {}
+      // 部分移动端在首次解码 mp4/webm 时会失败，换一个全新 AudioContext 重试一次
+      for (let attempt = 0; arr && !buf && attempt < 2; attempt++) {
+        try {
+          const r = await decodeBlob(AC, arr);
+          ctx = r.ctx; buf = r.buf;
+        } catch (e) { /* 两次都失败则走降级分支 */ }
+      }
+      if (!buf) {
+        const d = (el.hiddenAudio && isFinite(el.hiddenAudio.duration)) ? el.hiddenAudio.duration : 0;
+        el.autoAnalyze.innerHTML =
+          '<div class="aa-head"><span class="mono-micro">AUTO ANALYSIS // 本地声学分析</span></div>' +
+          '<div class="aa-note">本次录音无法解析（该浏览器的音频编码不被解码器支持），已跳过自动分析。' +
+          (d > 0 ? '录音约 ' + Math.round(d) + ' 秒，' : '') +
+          '仍可正常回放并手动自评。</div>';
         return;
       }
 
@@ -2678,6 +2697,7 @@
       const speechLevel = activeFrames.length ? activeFrames[Math.floor(activeFrames.length * 0.5)] : pick(0.90);
       // 门限：取噪声底的 2.2 倍与语音中位水平的 22% 的较大者（中位数不受单点爆音影响）
       const thr = Math.max(noiseFloor * 2.2, speechLevel * 0.22, 0.006);
+      const quietMic = speechLevel < 0.008; // 语音中位振幅过低 → 输入音量偏小，停顿判定可能失真
 
       // 语音段（门限已由中位数得出，天然抗瞬时尖峰）
       const raw = [];
@@ -2766,6 +2786,7 @@
           '<span class="aa-tone">节奏：' + tone + ' · 音量稳定度 ' + Math.round((1 - Math.min(1, cv)) * 100) + '%</span>' +
           '<button type="button" class="util-pill" id="aaApplyBtn">填入连贯性 ' + dimVal + '/5</button>' +
         '</div>' +
+        (quietMic ? '<div class="aa-warn">麦克风音量偏低（有效语音中位振幅仅 ' + (speechLevel * 100).toFixed(1) + '%），建议靠近麦克风或调高输入音量后重录，否则停顿判定可能偏松。</div>' : '') +
         (tooShort ? '<div class="aa-warn">时长不足：本次仅 ' + Math.round(dur) + 's（<45s），参考分已封顶 6.0。口语考试约需连续说满 1 分钟。</div>' : '') +
         '<div class="aa-note">仅依据停顿、发声占比与音量稳定性推算，不含发音准确度、语法与词汇；音频不离开本机。</div>';
       el.autoAnalyze.classList.add('show');
