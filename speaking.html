@@ -1572,9 +1572,10 @@
             <div style="display:flex; align-items:center; gap:6px;">
               <span class="mono-micro" style="color:var(--ink-micro);">PREP</span>
               <div class="seg-group" role="group" aria-label="准备时间">
-                <button type="button" class="seg-opt active" data-prep="0">0s</button>
+                <button type="button" class="seg-opt" data-prep="0">0s</button>
                 <button type="button" class="seg-opt" data-prep="15">15s</button>
                 <button type="button" class="seg-opt" data-prep="30">30s</button>
+                <button type="button" class="seg-opt active" data-prep="60">1min</button>
               </div>
             </div>
             <div class="mini-toggles">
@@ -1992,7 +1993,7 @@
     const STORAGE_KEY = 'voicedeck_cet3_v3';
     let state = {
       currentId: 1,
-      prepTime: 0,
+      prepTime: 60,
       recEnabled: false,
       onlyUnmastered: true,
       sfxOn: true,
@@ -2025,6 +2026,8 @@
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
         if (saved) state = { ...state, ...saved };
+        // 旧版本默认 0s，统一迁移到 1 分钟准备时间
+        if (!state.prepTime) state.prepTime = 60;
       } catch (e) {}
       QUESTIONS.forEach(q => {
         if (!state.progress[q.id]) {
