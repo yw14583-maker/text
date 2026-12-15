@@ -918,9 +918,9 @@ const PROFILE_CONFIG =Object.freeze({
         renderScorePanel(panel, {
             total: kwScore + grScore + simScore + wcScore,
             kwScore, missed, grScore, issues, simScore, recall, coll, wcScore, wcMsg,
-            preview: highlightErrors(text, issues),
-            coverage: buildCoverageHtml(q, text)
+            preview: highlightErrors(text, issues)
         });
+        renderCoverageLinked(panel, q, text);
     }
 
     // 要点覆盖自检：把分段参考答案映射为四要素，交给 OutlineCoverageChecker
@@ -942,49 +942,67 @@ const PROFILE_CONFIG =Object.freeze({
         return out;
     }
 
-    function buildCoverageHtml(q, text){
+    // 要点覆盖结果：以分段关键词重合判定（句式识别对学术摘要不稳），再交给 RefSegmentLinker 渲染
+    function coverageResult(q, text){
         const C = window.OutlineCoverageChecker;
-        if (!C) return '';
+        if (!C) return null;
         const segs = coverageSegments(q);
-        if (!segs.length) return '';
+        if (!segs.length) return null;
         let r;
-        try { r = C.evaluateAnswerCoverage(text, segs); } catch (e) { return ''; }
-        if (!r || !r.ok) return '';
-        const cmp = r.segmentComparison || [];
-        const total = cmp.length || 1;
-        // 判据：该要点与作答的关键词重合度（句式识别对学术摘要不稳，故不参与判定）
-        const rows = cmp.map(function(s){
+        try { r = C.evaluateAnswerCoverage(text, segs); } catch (e) { return null; }
+        if (!r || !r.ok) return null;
+
+        let covered = 0;
+        const rows = (r.segmentComparison || []).map(function(s){
             const kw = s.keywordRatioPct || 0;
             const st = kw >= 60 ? 'covered' : (kw >= 25 ? 'partial' : 'missing');
-            return { label: s.label, kw: kw, st: st, missed: s.missedKeywords || [] };
+            if (st === 'covered') covered++;
+            const missed = (s.missedKeywords || []).slice(0, 3).join('、');
+            return {
+                index: s.index, element: s.element, label: s.label,
+                referenceText: s.referenceText, referenceZh: s.referenceZh,
+                keywordRatioPct: kw, matchedKeywords: s.matchedKeywords,
+                missedKeywords: s.missedKeywords,
+                status: st,
+                statusLabel: st === 'covered' ? '已覆盖' : (st === 'partial' ? '待补充' : '漏写要点'),
+                tip: st === 'covered'
+                    ? '核心信息已覆盖。'
+                    : (st === 'partial' ? '写到一部分，可补充：' + (missed || '关键信息') : '未检测到该要点，建议对照分段范文补写。')
+            };
         });
-        const covered = rows.filter(function(x){ return x.st === 'covered'; }).length;
-        const avgKw = rows.reduce(function(a, x){ return a + x.kw; }, 0) / total;
-        const score = Math.round((70 * covered / total) + (30 * avgKw / 100));
-        const tone = score >= 85 ? 'good' : score >= 60 ? 'mid' : 'low';
-
-        let h = '<div class="cover-head ' + tone + '">要点覆盖自检 <b>' + score + '</b>/100 · 要点 ' + covered + '/' + total + '</div>';
-        h += '<div class="cover-elems">';
-        rows.forEach(function(x){
-            const label = x.label + (x.st === 'covered' ? '' : (x.st === 'partial' ? '（部分）' : '（缺）'));
-            h += '<span class="cover-el ' + x.st + '">' + escapeHtml(label) + '</span>';
+        const total = rows.length || 1;
+        const avgKw = rows.reduce(function(a, x){ return a + (x.keywordRatioPct || 0); }, 0) / total;
+        const score = Math.round(70 * covered / total + 30 * avgKw / 100);
+        const elements = (r.elements || []).map(function(e){
+            const row = rows.filter(function(x){ return x.element === e.key; })[0];
+            return Object.assign({}, e, { present: row ? row.status !== 'missing' : e.present });
         });
-        h += '</div>';
+        return Object.assign({}, r, {
+            score: score,
+            segmentComparison: rows,
+            elements: elements,
+            presentCount: elements.filter(function(e){ return e.present; }).length
+        });
+    }
 
-        const gaps = rows.filter(function(x){ return x.st !== 'covered'; }).slice(0, 4);
-        if (gaps.length){
-            h += '<ul class="cover-issues">';
-            gaps.forEach(function(x){
-                let tip = x.st === 'missing'
-                    ? '未检测到该要点，建议对照下方分段范文补写。'
-                    : '写到一部分，可补充：' + (x.missed.slice(0, 3).map(escapeHtml).join('、') || '关键信息') + '。';
-                h += '<li class="cover-' + x.st + '"><b>' + escapeHtml(x.label) + '</b>：' + tip + '</li>';
-            });
-            h += '</ul>';
-        } else {
-            h += '<div class="cover-ok">四个要点均已覆盖，核心信息完整。</div>';
-        }
-        return h;
+    function renderCoverageLinked(panel, q, text){
+        const cov = coverageResult(q, text);
+        if (!cov) return;
+        const L = window.RefSegmentLinker;
+        if (!L) return;
+        const box = document.createElement('div');
+        box.className = 'coverage-box';
+        box.id = 'coverageBox';
+        panel.appendChild(box);
+        L.renderLinkedCoverageReport(box, cov, {
+            refContainer: document.getElementById('qAbstract'),
+            defaultOpenMissing: true
+        });
+        // 点击任何遗漏项时，顺带展开答案区，否则展开的段落看不见
+        box.addEventListener('click', function(){
+            const ab = document.getElementById('answerBox');
+            if (ab && !ab.classList.contains('show')) ab.classList.add('show');
+        });
     }
 
     function renderScorePanel(panel, r){
@@ -1003,7 +1021,6 @@ const PROFILE_CONFIG =Object.freeze({
                   + '<span class="score-val">' + row.score + '</span></div>'
                   + '<div class="score-tip">' + row.tip + '</div>';
         });
-        if (r.coverage) html += '<div class="coverage-box">' + r.coverage + '</div>';
         if (r.issues.length){
             html += '<ul class="score-issues">';
             r.issues.forEach(i => {
