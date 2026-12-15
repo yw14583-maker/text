@@ -427,6 +427,42 @@ mark.g-susp { background: rgba(196, 142, 43, .16); color: #8a5c17; border-bottom
 }
 .keywords { font-style: italic; color: var(--muted); }
 
+/* ---------- 要点覆盖自检 ---------- */
+.coverage-box {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px dashed var(--line-strong);
+    background: #fdfaf2;
+}
+.cover-head {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 8px;
+}
+.cover-head b { font-size: 16px; margin: 0 2px; }
+.cover-head.good b { color: var(--pine); }
+.cover-head.mid b { color: var(--amber-deep); }
+.cover-head.low b { color: var(--rose); }
+.cover-elems { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cover-el {
+    font-size: 11.5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--muted);
+}
+.cover-el.on { background: var(--pine); border-color: var(--pine-deep); color: #fff; }
+.cover-el.half { background: #fdf1dc; border-color: #e6c894; color: #8a5a17; }
+.cover-el.off { background: var(--rose-bg); border-color: #e7bdb2; color: #a4462f; }
+.cover-issues { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.65; color: var(--body); }
+.cover-issues b { color: var(--ink); }
+.cover-issues .cover-missing { color: #a4462f; }
+.cover-issues .cover-partial { color: var(--amber-deep); }
+.cover-ok { font-size: 12.5px; color: var(--pine-deep); }
+
 /* 参考范文分段：中文要点 → 对应英文句群 */
 .abstract-text.seg-mode { padding: 14px 16px; }
 .abs-seg {

@@ -156,6 +156,49 @@ check('导航：跳到卡顿前 0.5s', jump && Math.abs(jump.seekSec - Math.max(
   jump ? jump.seekSec + 's' : 'null');
 
 // ============================================================
+// 3. 摘要要点覆盖自检
+// ============================================================
+const C = require(path.join(ROOT, 'outline-coverage.js'));
+const appSrc = read('app.js').replace(/\r\n/g, '\n');
+function grab(a, b) { const i = appSrc.indexOf(a), j = appSrc.indexOf(b, i); return appSrc.slice(i, j); }
+const qList = eval(grab('const questions = [', '];\n\n    // 参考范文分段').replace('const questions =', '') + '];');
+const SEG = eval('(' + grab('const QUESTION_SEGMENTS = {', '};\n\n    // 从 directions').replace('const QUESTION_SEGMENTS =', '') + '})');
+const L2E = { '目的': 'purpose', '方法': 'method', '结果': 'result', '结论': 'conclusion' };
+function segsOf(q) {
+  const zh = {};
+  (q.directions || '').split('\n').forEach(l => { const m = l.trim().match(/^(背景|目的|方法|结果|结论)：\s*(.+)$/); if (m) zh[m[1]] = m[2]; });
+  const out = [];
+  (SEG[q.id] || []).forEach(seg => {
+    let el = null; const z = [];
+    String(seg[0]).split('/').forEach(k => { if (L2E[k] && !el) el = L2E[k]; if (zh[k]) z.push(k + '：' + zh[k]); });
+    if (el) out.push({ element: el, text: seg[1], zh: z.join(' ') });
+  });
+  return out;
+}
+function covScore(r) {
+  const cmp = r.segmentComparison || [], total = cmp.length || 1;
+  const rows = cmp.map(s => { const kw = s.keywordRatioPct || 0; return { kw, st: kw >= 60 ? 'covered' : (kw >= 25 ? 'partial' : 'missing') }; });
+  const covered = rows.filter(x => x.st === 'covered').length;
+  const avgKw = rows.reduce((a, x) => a + x.kw, 0) / total;
+  return { score: Math.round(70 * covered / total + 30 * avgKw / 100), covered, total };
+}
+qList.forEach(q => {
+  const segs = segsOf(q);
+  const r = C.evaluateAnswerCoverage(q.abstract, segs);
+  check('要点自检：Q' + q.id + ' 范文满分', r.ok && covScore(r).score >= 90,
+    r.ok ? covScore(r).score + ' 分 / 覆盖 ' + covScore(r).covered + '/' + covScore(r).total : r.error);
+});
+{
+  const q1 = qList[0], segs = segsOf(q1);
+  const noConc = segs.filter(x => x.element !== 'conclusion').map(x => x.text).join(' ');
+  const r = C.evaluateAnswerCoverage(noConc, segs);
+  const missLabels = r.ok ? r.segmentComparison.filter(x => x.status === 'missing' || (x.keywordRatioPct || 0) < 25).map(x => x.label) : [];
+  check('要点自检：缺结论可识别', r.ok && missLabels.indexOf('结论') !== -1, missLabels.join(','));
+  check('要点自检：空输入被拦截', C.evaluateAnswerCoverage('', segs).ok === false);
+  check('要点自检：过短输入被拦截', C.evaluateAnswerCoverage('hi there', segs).ok === false);
+}
+
+// ============================================================
 console.log('\n通过 ' + pass + ' 项，失败 ' + fail + ' 项');
 if (fail) {
   console.log('\n失败明细：');

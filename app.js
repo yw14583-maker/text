@@ -918,13 +918,77 @@ const PROFILE_CONFIG =Object.freeze({
         renderScorePanel(panel, {
             total: kwScore + grScore + simScore + wcScore,
             kwScore, missed, grScore, issues, simScore, recall, coll, wcScore, wcMsg,
-            preview: highlightErrors(text, issues)
+            preview: highlightErrors(text, issues),
+            coverage: buildCoverageHtml(q, text)
         });
     }
 
+    // 要点覆盖自检：把分段参考答案映射为四要素，交给 OutlineCoverageChecker
+    const COVER_LABEL2EL = { '目的': 'purpose', '方法': 'method', '结果': 'result', '结论': 'conclusion' };
+    function coverageSegments(q){
+        const segs = (typeof QUESTION_SEGMENTS !== 'undefined' && QUESTION_SEGMENTS[q.id]) || [];
+        const zh = outlinePoints(q);
+        const out = [];
+        segs.forEach(function(seg){
+            const keys = String(seg[0]).split('/');
+            let el = null; const zhParts = [];
+            keys.forEach(function(k){
+                if (COVER_LABEL2EL[k] && !el) el = COVER_LABEL2EL[k];
+                if (zh[k]) zhParts.push(k + '：' + zh[k]);
+            });
+            if (!el) return; // 「背景」段不参与四要素评估
+            out.push({ element: el, text: seg[1], zh: zhParts.join(' ') });
+        });
+        return out;
+    }
+
+    function buildCoverageHtml(q, text){
+        const C = window.OutlineCoverageChecker;
+        if (!C) return '';
+        const segs = coverageSegments(q);
+        if (!segs.length) return '';
+        let r;
+        try { r = C.evaluateAnswerCoverage(text, segs); } catch (e) { return ''; }
+        if (!r || !r.ok) return '';
+        const cmp = r.segmentComparison || [];
+        const total = cmp.length || 1;
+        // 判据：该要点与作答的关键词重合度（句式识别对学术摘要不稳，故不参与判定）
+        const rows = cmp.map(function(s){
+            const kw = s.keywordRatioPct || 0;
+            const st = kw >= 60 ? 'covered' : (kw >= 25 ? 'partial' : 'missing');
+            return { label: s.label, kw: kw, st: st, missed: s.missedKeywords || [] };
+        });
+        const covered = rows.filter(function(x){ return x.st === 'covered'; }).length;
+        const avgKw = rows.reduce(function(a, x){ return a + x.kw; }, 0) / total;
+        const score = Math.round((70 * covered / total) + (30 * avgKw / 100));
+        const tone = score >= 85 ? 'good' : score >= 60 ? 'mid' : 'low';
+
+        let h = '<div class="cover-head ' + tone + '">要点覆盖自检 <b>' + score + '</b>/100 · 要点 ' + covered + '/' + total + '</div>';
+        h += '<div class="cover-elems">';
+        rows.forEach(function(x){
+            const label = x.label + (x.st === 'covered' ? '' : (x.st === 'partial' ? '（部分）' : '（缺）'));
+            h += '<span class="cover-el ' + x.st + '">' + escapeHtml(label) + '</span>';
+        });
+        h += '</div>';
+
+        const gaps = rows.filter(function(x){ return x.st !== 'covered'; }).slice(0, 4);
+        if (gaps.length){
+            h += '<ul class="cover-issues">';
+            gaps.forEach(function(x){
+                let tip = x.st === 'missing'
+                    ? '未检测到该要点，建议对照下方分段范文补写。'
+                    : '写到一部分，可补充：' + (x.missed.slice(0, 3).map(escapeHtml).join('、') || '关键信息') + '。';
+                h += '<li class="cover-' + x.st + '"><b>' + escapeHtml(x.label) + '</b>：' + tip + '</li>';
+            });
+            h += '</ul>';
+        } else {
+            h += '<div class="cover-ok">四个要点均已覆盖，核心信息完整。</div>';
+        }
+        return h;
+    }
+
     function renderScorePanel(panel, r){
-        const grade = r.total >= 85 ? '优秀' : r.total >= 70 ? '良好' : r.total >= 60 ? '及格' : '需要努力';
-        const rows = [
+        const grade = r.total >= 85 ? '优秀' : r.total >= 70 ? '良好' : r.total >= 60 ? '及格' : '需要努力';        const rows = [
             {label:'内容覆盖（30）',  score:r.kwScore,  max:30, tip: r.missed.length ? '未覆盖关键词：<span class="score-missed">'+r.missed.map(escapeHtml).join('、')+'</span>' : '关键词全部覆盖'},
             {label:'语法正确性（25）', score:r.grScore,  max:25, tip: r.issues.length ? r.issues.length + ' 处待改进（见下方列表）' : '未发现明显语法问题'},
             {label:'表达贴近度（25）', score:r.simScore, max:25, tip: '内容词重合率约 ' + Math.round(r.recall*100) + '%；固定搭配命中 ' + r.coll.matched.length + '/' + r.coll.total + (r.coll.matched.length ? '<span class="score-coll">已识别：' + r.coll.matched.map(escapeHtml).join('、') + '</span>' : '')},
@@ -939,6 +1003,7 @@ const PROFILE_CONFIG =Object.freeze({
                   + '<span class="score-val">' + row.score + '</span></div>'
                   + '<div class="score-tip">' + row.tip + '</div>';
         });
+        if (r.coverage) html += '<div class="coverage-box">' + r.coverage + '</div>';
         if (r.issues.length){
             html += '<ul class="score-issues">';
             r.issues.forEach(i => {
