@@ -725,6 +725,14 @@
       padding: 5px 7px;
     }
     .aa-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .aa-history {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--ink-micro);
+      letter-spacing: .02em;
+    }
+    .aa-jump { cursor: pointer; }
+    .aa-jump:hover { border-color: var(--orange); color: var(--orange-deep); }
     .aa-chip {
       font-size: 9.5px;
       line-height: 1.4;
@@ -2299,6 +2307,8 @@
       });
 
       renderBank();
+    
+      if (typeof restoreAnalyzeFor === "function") restoreAnalyzeFor(state.currentId);
     }
 
     function renderBank() {
@@ -2585,7 +2595,7 @@
     async function startRecording() {
       el.recNotice.classList.remove('show');
       resetAutoAnalyze();
-      unlockAudioContext(); // 在用户手势内解锁，iOS/微信更稳
+      if (window.VoiceDeckEngine) window.VoiceDeckEngine.unlockAudioContext(); // 用户手势内解锁，iOS/微信更稳
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         el.recNotice.textContent = '当前浏览器不支持录音，你仍可正常使用 60 秒倒计时与提示卡。';
         el.recNotice.classList.add('show');
@@ -2635,189 +2645,17 @@
     // 10. OFFLINE ACOUSTIC ANALYSIS — 停顿 / 发声占比 / 节奏（纯本地，不上传）
     //     核心算法：VOICE DECK 声学流利度引擎 v2.0（Hangover VAD + 分位阈值）
     // =========================================================================
-    let sharedAudioCtx = null;
-
-    // 需在用户手势（点击开始作答）内调用，提前解锁 iOS/微信的 AudioContext
-    function unlockAudioContext() {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
-      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
-      if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
-      return sharedAudioCtx;
-    }
-
-    // 兼容旧版 Safari 的回调式 decodeAudioData
-    function decodeAudioSafe(ctx, arrayBuffer) {
-      return new Promise((resolve, reject) => {
-        let done = false;
-        const ok = b => { if (!done) { done = true; resolve(b); } };
-        const bad = e => { if (!done) { done = true; reject(e); } };
-        try {
-          const p = ctx.decodeAudioData(arrayBuffer, ok, bad);
-          if (p && typeof p.then === 'function') p.then(ok, bad);
-        } catch (e) { bad(e); }
-      });
-    }
-
-    function percentile(sortedArr, p) {
-      if (!sortedArr.length) return 0;
-      const idx = Math.min(sortedArr.length - 1, Math.max(0, Math.floor((sortedArr.length - 1) * p)));
-      return sortedArr[idx];
-    }
-
-    async function analyzeFluency(audioInput, options = {}) {
-      const {
-        targetDurationSec = 60,
-        minValidDurationSec = 45,
-        frameMs = 20,
-        hangoverFrames = 7,     // 140ms 尾音平滑，过滤清辅音闭塞
-        minPauseMs = 300,
-        longPauseMs = 1000
-      } = options;
-
-      try {
-        const ctx = unlockAudioContext();
-        if (!ctx) return { ok: false, error: '当前浏览器不支持 Web Audio 解码' };
-
-        const arrayBuffer = audioInput instanceof ArrayBuffer ? audioInput.slice(0) : await audioInput.arrayBuffer();
-        if (!arrayBuffer || arrayBuffer.byteLength < 256) return { ok: false, error: '录音数据为空或过短' };
-
-        const audioBuffer = await decodeAudioSafe(ctx, arrayBuffer);
-        const sampleRate = audioBuffer.sampleRate;
-        const totalSec = audioBuffer.duration;
-
-        // 1. 混音至单声道
-        const numChannels = audioBuffer.numberOfChannels;
-        const length = audioBuffer.length;
-        const mono = new Float32Array(length);
-        for (let ch = 0; ch < numChannels; ch++) {
-          const data = audioBuffer.getChannelData(ch);
-          for (let i = 0; i < length; i++) mono[i] += data[i] / numChannels;
-        }
-
-        // 2. 20ms 分帧 RMS
-        const frameSize = Math.max(1, Math.floor((sampleRate * frameMs) / 1000));
-        const frameCount = Math.floor(length / frameSize);
-        if (frameCount < 5) return { ok: false, error: '录音时长过短，无法分析' };
-
-        const rms = new Float32Array(frameCount);
-        for (let f = 0; f < frameCount; f++) {
-          const start = f * frameSize;
-          let sumSq = 0;
-          for (let i = 0; i < frameSize; i++) { const s = mono[start + i]; sumSq += s * s; }
-          rms[f] = Math.sqrt(sumSq / frameSize);
-        }
-
-        // 3. 自适应双分位阈值（P98 取稳健峰值，避免单点爆音）
-        const sortedRms = Array.from(rms).sort((a, b) => a - b);
-        const noiseFloor = percentile(sortedRms, 0.12);
-        const robustPeak = percentile(sortedRms, 0.98);
-        if (robustPeak < 0.008) return { ok: false, error: '未检测到有效人声，请检查麦克风权限或距离' };
-
-        const threshold = Math.max(noiseFloor * 2.4, robustPeak * 0.12, 0.006);
-
-        // 4. 带 Hangover 的 VAD
-        const isSpeech = new Uint8Array(frameCount);
-        let hangover = 0;
-        for (let f = 0; f < frameCount; f++) {
-          if (rms[f] >= threshold) { isSpeech[f] = 1; hangover = hangoverFrames; }
-          else if (hangover > 0) { isSpeech[f] = 1; hangover--; }
-          else { isSpeech[f] = 0; }
-        }
-
-        // 5. 有效发声 / 开口延迟 / 句内停顿
-        let speechFrames = 0, firstSpeechFrame = -1, lastSpeechFrame = -1;
-        const speechRmsValues = [];
-        for (let f = 0; f < frameCount; f++) {
-          if (isSpeech[f]) {
-            speechFrames++;
-            if (firstSpeechFrame === -1) firstSpeechFrame = f;
-            lastSpeechFrame = f;
-            speechRmsValues.push(rms[f]);
-          }
-        }
-        if (firstSpeechFrame === -1 || speechFrames < 10) return { ok: false, error: '未检测到连续有效人声' };
-
-        const effectiveSec = (speechFrames * frameMs) / 1000;
-        const speechRatio = effectiveSec / totalSec;
-        const onsetDelaySec = (firstSpeechFrame * frameMs) / 1000;
-
-        const pausesMs = [];
-        let currentSilentFrames = 0;
-        for (let f = firstSpeechFrame; f <= lastSpeechFrame; f++) {
-          if (!isSpeech[f]) currentSilentFrames++;
-          else if (currentSilentFrames > 0) {
-            const ms = currentSilentFrames * frameMs;
-            if (ms >= minPauseMs) pausesMs.push(ms);
-            currentSilentFrames = 0;
-          }
-        }
-
-        const pauseCount = pausesMs.length;
-        const longPauseCount = pausesMs.filter(ms => ms >= longPauseMs).length;
-        const maxPauseSec = pausesMs.length ? Math.max.apply(null, pausesMs) / 1000 : 0;
-        const avgPauseSec = pausesMs.length ? pausesMs.reduce((a, b) => a + b, 0) / pausesMs.length / 1000 : 0;
-
-        // 6. 音量稳定性（变异系数）
-        const meanSpeechRms = speechRmsValues.reduce((a, b) => a + b, 0) / speechRmsValues.length;
-        const variance = speechRmsValues.reduce((a, b) => a + Math.pow(b - meanSpeechRms, 2), 0) / speechRmsValues.length;
-        const volumeCV = meanSpeechRms > 0 ? Math.sqrt(variance) / meanSpeechRms : 0;
-
-        // 7. 粗估语速（RMS 能量波峰 ≈ 音节核）
-        let syllablePeaks = 0;
-        const minPeakGapFrames = 6;
-        let lastPeakFrame = -minPeakGapFrames;
-        for (let f = 1; f < frameCount - 1; f++) {
-          if (isSpeech[f] && rms[f] > rms[f - 1] && rms[f] >= rms[f + 1] && rms[f] > threshold * 1.35 && f - lastPeakFrame >= minPeakGapFrames) {
-            syllablePeaks++;
-            lastPeakFrame = f;
-          }
-        }
-        const estSyllablesPerSec = effectiveSec > 0 ? syllablePeaks / effectiveSec : 0;
-
-        // 8. 综合评分（1.0–10.0，0.5 步进）
-        let score = 10.0;
-        const notes = [];
-        if (onsetDelaySec > 3.0) { score -= Math.min(1.5, (onsetDelaySec - 2.0) * 0.4); notes.push('开口偏慢 ' + onsetDelaySec.toFixed(1) + 's'); }
-        if (speechRatio < 0.62) { score -= Math.min(2.5, (0.62 - speechRatio) * 6.5); notes.push('停顿偏多'); }
-        else if (speechRatio > 0.92) { score -= 0.5; notes.push('几乎无气口，建议断句'); }
-        if (longPauseCount > 0) { score -= Math.min(2.5, longPauseCount * 0.65); notes.push('长卡顿 ' + longPauseCount + ' 次'); }
-        if (avgPauseSec > 0.75) score -= Math.min(1.0, (avgPauseSec - 0.75) * 1.2);
-        if (volumeCV > 0.85) { score -= 0.5; notes.push('音量起伏过大'); }
-        const isShort = totalSec < minValidDurationSec;
-        if (isShort) {
-          const shortageRatio = (minValidDurationSec - totalSec) / targetDurationSec;
-          score -= Math.min(2.5, 0.8 + shortageRatio * 3.0);
-          notes.push('时长不足 ' + totalSec.toFixed(0) + 's');
-        }
-        score = Math.max(1.0, Math.min(10.0, Math.round(score * 2) / 2));
-        const coherenceTier = Math.max(1, Math.min(5, Math.ceil(score / 2)));
-        if (!notes.length) notes.push('节奏平稳，连贯性良好');
-
-        return {
-          ok: true, score, coherenceTier, isShort, notes,
-          metrics: {
-            totalSec: Number(totalSec.toFixed(1)),
-            effectiveSec: Number(effectiveSec.toFixed(1)),
-            speechRatioPct: Math.round(speechRatio * 100),
-            pauseCount, longPauseCount,
-            maxPauseSec: Number(maxPauseSec.toFixed(2)),
-            avgPauseSec: Number(avgPauseSec.toFixed(2)),
-            onsetDelaySec: Number(onsetDelaySec.toFixed(2)),
-            estSyllablesPerSec: Number(estSyllablesPerSec.toFixed(1)),
-            volumeCV: Number(volumeCV.toFixed(2)),
-            robustPeak: Number(robustPeak.toFixed(4))
-          }
-        };
-      } catch (err) {
-        return { ok: false, error: '音频解码失败（' + ((err && err.message) || '格式不兼容') + '），不影响手动自评' };
-      }
-    }
+    // =========================================================================
+    // 10. OFFLINE ACOUSTIC ANALYSIS — 停顿 / 发声占比 / 节奏（纯本地，不上传）
+    //     核心算法与历史记录来自 voice-deck-engine.js（window.VoiceDeckEngine）
+    // =========================================================================
+    let pauseNav = null; // 当前录音的长停顿导航器
 
     function resetAutoAnalyze() {
       if (!el.autoAnalyze) return;
       el.autoAnalyze.innerHTML = '';
       el.autoAnalyze.classList.remove('show');
+      pauseNav = null;
     }
 
     function fmtClock(t) {
@@ -2825,17 +2663,32 @@
       return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     }
 
+    function deltaText(delta) {
+      if (!delta) return '首次记录';
+      const s = delta.scoreDiff;
+      const sign = s > 0 ? '+' : '';
+      const arrow = s > 0 ? '↑' : (s < 0 ? '↓' : '→');
+      return '较上次 ' + arrow + ' ' + sign + s.toFixed(1) + ' 分';
+    }
+
     async function analyzeTake(blob) {
       if (!el.autoAnalyze) return;
       resetAutoAnalyze();
       if (!blob) return;
       const qid = state.currentId;
+      const engine = window.VoiceDeckEngine;
 
-      // 解码需数百毫秒，先给反馈，避免用户以为没反应
+      if (!engine) {
+        el.autoAnalyze.innerHTML = '<div class="aa-note">分析引擎未加载（voice-deck-engine.js），已跳过自动分析，可手动自评。</div>';
+        el.autoAnalyze.classList.add('show');
+        return;
+      }
+
+      // 解码需数百毫秒，先给反馈
       el.autoAnalyze.innerHTML = '<div class="aa-note">正在分析本次录音…</div>';
       el.autoAnalyze.classList.add('show');
 
-      const r = await analyzeFluency(blob, { targetDurationSec: 60, minValidDurationSec: 45 });
+      const r = await engine.analyzeFluency(blob, { targetDurationSec: 60, minValidDurationSec: 45 });
 
       if (!r.ok) {
         const d = (el.hiddenAudio && isFinite(el.hiddenAudio.duration)) ? el.hiddenAudio.duration : 0;
@@ -2845,15 +2698,23 @@
         return;
       }
 
+      // 落盘并取回与上一次的对比
+      const hist = engine.saveQuestionRecord(qid, r) || { historyCount: 1, delta: null };
+      pauseNav = engine.createPauseNavigator(el.hiddenAudio, r.longPauses);
+
       const m = r.metrics;
       const cell = (k, v) => '<div class="aa-metric"><span class="aa-k">' + k + '</span><span class="aa-v">' + v + '</span></div>';
       const chips = r.notes.map(n => '<span class="aa-chip">' + escapeHtml(n) + '</span>').join('');
+      const jumps = (r.longPauses || []).map((p, i) =>
+        '<button type="button" class="aa-chip aa-jump" data-idx="' + i + '">▶ 长停顿 ' + p.durationSec.toFixed(1) + 's @ ' + fmtClock(p.startSec) + '</button>'
+      ).join('');
 
       el.autoAnalyze.innerHTML =
         '<div class="aa-head">' +
           '<span class="mono-micro">AUTO ANALYSIS // 本地声学分析</span>' +
           '<span class="aa-score">' + r.score.toFixed(1) + '<span class="aa-score-unit">/10 流利度参考</span></span>' +
         '</div>' +
+        '<div class="aa-history">第 ' + hist.historyCount + ' 次 · ' + deltaText(hist.delta) + '</div>' +
         '<div class="aa-grid">' +
           cell('有效发声', fmtClock(m.effectiveSec) + ' / ' + fmtClock(m.totalSec)) +
           cell('发声占比', m.speechRatioPct + '%') +
@@ -2866,13 +2727,24 @@
           cell('音量波动', m.volumeCV.toFixed(2)) +
         '</div>' +
         '<div class="aa-chips">' + chips + '</div>' +
+        (jumps ? '<div class="aa-chips"><span class="aa-k" style="align-self:center;">回听卡顿点：</span>' + jumps + '</div>' : '') +
         '<div class="aa-foot">' +
           '<span class="aa-tone">建议填入「话语长短和连贯性」' + r.coherenceTier + '/5</span>' +
           '<button type="button" class="util-pill" id="aaApplyBtn">填入 ' + r.coherenceTier + '/5</button>' +
         '</div>' +
-        (m.robustPeak < 0.02 ? '<div class="aa-warn">麦克风音量偏低（语音峰值约 ' + (m.robustPeak * 100).toFixed(1) + '%），建议靠近麦克风或调高输入音量后重录。</div>' : '') +
         (r.isShort ? '<div class="aa-warn">时长不足：本次 ' + Math.round(m.totalSec) + 's（<45s），评分已按不足扣分。口语考试约需连续说满 1 分钟。</div>' : '') +
-        '<div class="aa-note">仅依据停顿、发声占比与音量稳定性推算，不含发音准确度、语法与词汇；音频不离开本机。</div>';
+        '<div class="aa-note">仅依据停顿、发声占比与音量稳定性推算，不含发音准确度、语法与词汇；音频与记录都只存在本机。</div>';
+
+      // 长停顿：点击跳到卡顿前 0.5s 播放
+      el.autoAnalyze.querySelectorAll('.aa-jump').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tactileFeedback('click');
+          if (!pauseNav) return;
+          const res = pauseNav.jumpToIndex(Number(btn.dataset.idx));
+          if (res) showToast('回听第 ' + (res.index + 1) + ' 处卡顿（' + fmtClock(res.seekSec) + ' 起）');
+          el.playPauseBtn.textContent = '❚❚';
+        });
+      });
 
       const applyBtn = el.autoAnalyze.querySelector('#aaApplyBtn');
       if (applyBtn) {
@@ -2885,6 +2757,30 @@
           showToast('已填入「话语长短和连贯性」' + r.coherenceTier + '/5');
         });
       }
+    }
+
+    // 切换题目时，把该题最近一次分析结果回显出来（无记录则不显示）
+    function restoreAnalyzeFor(qid) {
+      const engine = window.VoiceDeckEngine;
+      if (!engine || !el.autoAnalyze) return;
+      let hist = null;
+      try { hist = engine.getQuestionHistory(qid); } catch (e) { return; }
+      if (!hist || !hist.latest) { resetAutoAnalyze(); return; }
+      const m = hist.latest.metrics || {};
+      const cell = (k, v) => '<div class="aa-metric"><span class="aa-k">' + k + '</span><span class="aa-v">' + v + '</span></div>';
+      el.autoAnalyze.innerHTML =
+        '<div class="aa-head">' +
+          '<span class="mono-micro">AUTO ANALYSIS // 上次结果</span>' +
+          '<span class="aa-score">' + Number(hist.latest.score).toFixed(1) + '<span class="aa-score-unit">/10</span></span>' +
+        '</div>' +
+        '<div class="aa-history">第 ' + hist.historyCount + ' 次 · ' + deltaText(hist.delta) + '（录新音后更新）</div>' +
+        '<div class="aa-grid">' +
+          cell('发声占比', (m.speechRatioPct != null ? m.speechRatioPct : '—') + '%') +
+          cell('停顿次数', (m.pauseCount != null ? m.pauseCount : '—') + ' 次') +
+          cell('最长停顿', m.maxPauseSec ? Number(m.maxPauseSec).toFixed(1) + 's' : '—') +
+          cell('语速估算', (m.estSyllablesPerSec != null ? m.estSyllablesPerSec : '—') + ' 音节/秒') +
+        '</div>';
+      el.autoAnalyze.classList.add('show');
     }
 
     // Custom Audio Player Sync
